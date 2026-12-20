@@ -1,0 +1,23 @@
+[package]
+name = "appobranacional"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "appobranacional"
+path = "src/main.rs"
+
+[dependencies]
+slint = { version = "1.19", features = ["backend-android-activity-06"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+
+[build-dependencies]
+slint-build = "1.19"
+
+[package.metadata.android]
+package = "com.norielpro.appobranacional"
+apk_name = "appobranacional"
