@@ -1,0 +1,69 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build Android APK (ARM64)
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: 0
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components and latest NDK
+        shell: bash
+        run: |
+          sdkmanager "platform-tools" "platforms;android-36" "cmake;3.31.6"
+          NDK_PACKAGE="$(sdkmanager --list | sed -n 's/^[[:space:]]*ndk;\([0-9][^[:space:]]*\).*/\1/p' | sort -V | tail -n 1)"
+          if [ -z "$NDK_PACKAGE" ]; then
+            echo "Could not determine an installed Android NDK package."
+            exit 1
+          fi
+          sdkmanager "ndk;$NDK_PACKAGE"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK_PACKAGE" >> "$GITHUB_ENV"
+
+      - name: Install cargo-apk2
+        run: cargo install --locked cargo-apk2
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: android-arm64
+
+      - name: Build release APK
+        run: cargo apk2 build --target aarch64-linux-android --lib --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: appobranacional-android-arm64
+          path: target/release/apk/*.apk
+          if-no-files-found: error
+          retention-days: 30
