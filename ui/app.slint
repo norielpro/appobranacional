@@ -14,6 +14,11 @@ export component MainWindow inherits Window {
     in-out property <string> selected-contact: "Contacto de ejemplo";
     in-out property <string> selected-phone: "+53 0000 0000";
     in-out property <string> selected-email: "contacto@ejemplo.cu";
+    in-out property <string> promise-text: root.promise-text;
+    in-out property <string> promise-reference: "ISAÍAS 41:10";
+    in-out property <string> activity-summary: "Las actividades aparecerán aquí cuando se descarguen los datos.";
+    in-out property <string> program-summary: "No hay un programa publicado para hoy.";
+    in-out property <string> sync-status: "Conectando con el servidor...";
 
     callback unlock-contacts(string);
     callback contact-action(string, string);
@@ -85,7 +90,7 @@ export component MainWindow inherits Window {
                                 wrap: word-wrap;
                             }
                             Rectangle { background: transparent; }
-                            Text { text: "ISAÍAS 41:10"; color: #f4c46c; font-size: 12px; font-weight: 800; letter-spacing: 1px; }
+                            Text { text: root.promise-reference; color: #f4c46c; font-size: 12px; font-weight: 800; letter-spacing: 1px; }
                             Text { text: "Una palabra de esperanza para comenzar el día."; color: #d4e5e7; font-size: 12px; }
                         }
                     }
@@ -169,8 +174,8 @@ export component MainWindow inherits Window {
                         VerticalLayout {
                             spacing: 10px;
                             Text { text: "AGENDA"; color: #d49a34; font-size: 11px; font-weight: 800; letter-spacing: 2px; }
-                            Text { text: "Las actividades aparecerán aquí"; color: #153746; font-size: 18px; font-weight: 700; }
-                            Text { text: "Cuando conectemos la API, se descargarán las actividades y podrás consultarlas incluso sin conexión."; color: #708087; font-size: 12px; wrap: word-wrap; }
+                            Text { text: root.activity-summary; color: #153746; font-size: 16px; font-weight: 700; wrap: word-wrap; }
+                            Text { text: root.sync-status; color: #708087; font-size: 12px; wrap: word-wrap; }
                         }
                     }
                 }
@@ -189,8 +194,8 @@ export component MainWindow inherits Window {
                         VerticalLayout {
                             spacing: 10px;
                             Text { text: "EVENTO ACTUAL"; color: #d49a34; font-size: 11px; font-weight: 800; letter-spacing: 2px; }
-                            Text { text: "Programa por fecha"; color: #153746; font-size: 18px; font-weight: 700; }
-                            Text { text: "El programa se mostrará cuando la fecha del teléfono coincida con uno de los días del evento descargado."; color: #708087; font-size: 12px; wrap: word-wrap; }
+                            Text { text: root.program-summary; color: #153746; font-size: 16px; font-weight: 700; wrap: word-wrap; }
+                            Text { text: root.sync-status; color: #708087; font-size: 12px; wrap: word-wrap; }
                         }
                     }
                 }
