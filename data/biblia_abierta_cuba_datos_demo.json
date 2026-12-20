@@ -21,21 +21,87 @@
     "subtitulo": "Iglesias de la Biblia Abierta en Cuba",
     "promesas_diarias": [
       {
-        "id": "promesa_001",
-        "referencia": "Isaías 41:10",
-        "texto": "No temas, porque yo estoy contigo; no desmayes, porque yo soy tu Dios.",
+        "id": "promesa_salvacion_001",
+        "referencia": "Juan 3:16",
+        "texto": "Porque de tal manera amó Dios al mundo, que ha dado a su Hijo unigénito, para que todo aquel que en él cree, no se pierda, mas tenga vida eterna.",
+        "tema": "amor_y_vida_eterna",
         "activo": true
       },
       {
-        "id": "promesa_002",
-        "referencia": "Salmos 46:1",
-        "texto": "Dios es nuestro amparo y fortaleza, nuestro pronto auxilio en las tribulaciones.",
+        "id": "promesa_salvacion_002",
+        "referencia": "Romanos 10:9",
+        "texto": "Que si confesares con tu boca que Jesús es el Señor, y creyeres en tu corazón que Dios le levantó de los muertos, serás salvo.",
+        "tema": "fe_en_jesucristo",
         "activo": true
       },
       {
-        "id": "promesa_003",
-        "referencia": "Lamentaciones 3:22-23",
-        "texto": "Por la misericordia del Señor no hemos sido consumidos, porque nunca decayeron sus misericordias. Nuevas son cada mañana.",
+        "id": "promesa_salvacion_003",
+        "referencia": "Hechos 16:31",
+        "texto": "Cree en el Señor Jesucristo, y serás salvo, tú y tu casa.",
+        "tema": "salvacion_por_la_fe",
+        "activo": true
+      },
+      {
+        "id": "promesa_salvacion_004",
+        "referencia": "Efesios 2:8-9",
+        "texto": "Porque por gracia sois salvos por medio de la fe; y esto no de vosotros, pues es don de Dios; no por obras, para que nadie se gloríe.",
+        "tema": "gracia_de_dios",
+        "activo": true
+      },
+      {
+        "id": "promesa_salvacion_005",
+        "referencia": "Juan 5:24",
+        "texto": "El que oye mi palabra, y cree al que me envió, tiene vida eterna; y no vendrá a condenación, mas ha pasado de muerte a vida.",
+        "tema": "vida_eterna",
+        "activo": true
+      },
+      {
+        "id": "promesa_salvacion_006",
+        "referencia": "Romanos 8:1",
+        "texto": "Ahora, pues, ninguna condenación hay para los que están en Cristo Jesús.",
+        "tema": "libertad_en_cristo",
+        "activo": true
+      },
+      {
+        "id": "promesa_salvacion_007",
+        "referencia": "1 Juan 1:9",
+        "texto": "Si confesamos nuestros pecados, él es fiel y justo para que nos perdone nuestros pecados, y nos limpie de toda maldad.",
+        "tema": "perdon_y_limpieza",
+        "activo": true
+      },
+      {
+        "id": "promesa_salvacion_008",
+        "referencia": "Juan 10:28",
+        "texto": "Y yo les doy vida eterna; y no perecerán para siempre, ni nadie las arrebatará de mi mano.",
+        "tema": "seguridad_en_cristo",
+        "activo": true
+      },
+      {
+        "id": "promesa_salvacion_009",
+        "referencia": "Tito 3:5",
+        "texto": "Nos salvó, no por obras de justicia que nosotros hubiéramos hecho, mas por su misericordia.",
+        "tema": "misericordia_de_dios",
+        "activo": true
+      },
+      {
+        "id": "promesa_salvacion_010",
+        "referencia": "Hechos 4:12",
+        "texto": "Y en ningún otro hay salvación; porque no hay otro nombre debajo del cielo, dado a los hombres, en que podamos ser salvos.",
+        "tema": "jesus_unico_salvador",
+        "activo": true
+      },
+      {
+        "id": "promesa_salvacion_011",
+        "referencia": "Romanos 5:1",
+        "texto": "Justificados pues por la fe, tenemos paz para con Dios por medio de nuestro Señor Jesucristo.",
+        "tema": "justificacion_y_paz",
+        "activo": true
+      },
+      {
+        "id": "promesa_salvacion_012",
+        "referencia": "1 Juan 5:11-12",
+        "texto": "Y este es el testimonio: que Dios nos ha dado vida eterna; y esta vida está en su Hijo. El que tiene al Hijo, tiene la vida.",
+        "tema": "vida_en_el_hijo",
         "activo": true
       }
     ],
@@ -67,7 +133,11 @@
     ],
     "texto_dato_no_disponible": "No tiene esos datos",
     "reglas": {
-      "valores_sin_dato": ["", "no", "null"],
+      "valores_sin_dato": [
+        "",
+        "no",
+        "null"
+      ],
       "ignorar_mayusculas_en_valor_no": true,
       "ocultar_accion_llamar_si_no_hay_movil": true,
       "ocultar_accion_sms_si_no_hay_movil": true,
@@ -195,10 +265,30 @@
   },
   "navegacion": {
     "pestanas": [
-      {"id": "inicio", "titulo": "Inicio", "icono": "home", "visible": true},
-      {"id": "contactos", "titulo": "Contactos", "icono": "users", "visible": true},
-      {"id": "actividades", "titulo": "Actividades", "icono": "calendar-days", "visible": true},
-      {"id": "programa", "titulo": "Programa", "icono": "clipboard-list", "visible": true}
+      {
+        "id": "inicio",
+        "titulo": "Inicio",
+        "icono": "home",
+        "visible": true
+      },
+      {
+        "id": "contactos",
+        "titulo": "Contactos",
+        "icono": "users",
+        "visible": true
+      },
+      {
+        "id": "actividades",
+        "titulo": "Actividades",
+        "icono": "calendar-days",
+        "visible": true
+      },
+      {
+        "id": "programa",
+        "titulo": "Programa",
+        "icono": "clipboard-list",
+        "visible": true
+      }
     ]
   },
   "sincronizacion": {
