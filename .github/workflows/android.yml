@@ -45,7 +45,7 @@ jobs:
             echo "Android sdkmanager was not found on the runner."
             exit 1
           fi
-          yes | "$SDKMANAGER" --licenses >/dev/null
+          yes | "$SDKMANAGER" --licenses >/dev/null || [ "$?" -eq 141 ]
           "$SDKMANAGER" "platform-tools" "platforms;android-36" "cmake;3.31.6" "ndk;27.2.12479018"
           echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
