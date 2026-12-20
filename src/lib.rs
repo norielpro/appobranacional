@@ -1,5 +1,6 @@
 slint::include_modules!();
 
+use chrono::Datelike;
 use serde_json::Value;
 use std::thread;
 
@@ -38,7 +39,7 @@ fn apply_config(window: &MainWindow, config: Value) {
                 .map(str::to_string)
                 .collect();
             if visible.is_empty() { "No hay actividades publicadas".to_string() }
-            else { visible.join("\\n") }
+            else { visible.join("\n") }
         })
         .unwrap_or_else(|| "No hay actividades disponibles".to_string());
     window.set_activity_summary(activity_text.into());
@@ -53,9 +54,9 @@ fn apply_config(window: &MainWindow, config: Value) {
                 let time = item.get("hora_inicio").and_then(Value::as_str).unwrap_or("--:--");
                 let title = item.get("titulo").and_then(Value::as_str).unwrap_or("Actividad");
                 Some(format!("{time}  {title}"))
-            }).collect::<Vec<_>>().join("\\n"))
+            }).collect::<Vec<_>>().join("\n"))
             .unwrap_or_default();
-        format!("{name}\\n{sessions}")
+        format!("{name}\n{sessions}")
     } else {
         "No hay un programa publicado para hoy.".to_string()
     };
