@@ -1,65 +1,277 @@
 import { Button, LineEdit } from "std-widgets.slint";
 
 export component MainWindow inherits Window {
-    title: "Obra Nacional";
-    width: 390px;
-    height: 844px;
-    background: #f4f6fa;
+    title: "Obra Nacional | Biblia Abierta Cuba";
+    width: 420px;
+    height: 860px;
+    background: #f5f7f8;
+
+    in-out property <int> page: 0;
+    in-out property <bool> contacts-unlocked: false;
+    in-out property <bool> show-password: false;
+    in-out property <bool> show-contact: false;
+    in-out property <string> password: "";
+    in-out property <string> selected-contact: "Contacto de ejemplo";
+    in-out property <string> selected-phone: "+53 0000 0000";
+    in-out property <string> selected-email: "contacto@ejemplo.cu";
+
+    callback unlock-contacts(string);
+    callback contact-action(string, string);
 
     VerticalLayout {
-        padding: 24px;
-        spacing: 18px;
+        spacing: 0px;
 
+        // Header
         Rectangle {
-            height: 8px;
-            background: #2563eb;
-            border-radius: 4px;
-        }
-
-        Text {
-            text: "Obra Nacional";
-            color: #14213d;
-            font-size: 28px;
-            font-weight: 700;
-        }
-
-        Text {
-            text: "Bienvenido";
-            color: #64748b;
-            font-size: 16px;
-        }
-
-        Rectangle {
-            background: white;
-            border-radius: 18px;
-            border-width: 1px;
-            border-color: #e2e8f0;
-            padding: 18px;
-            height: 180px;
-
-            VerticalLayout {
-                spacing: 10px;
-                Text {
-                    text: "Tu espacio de trabajo";
-                    color: #14213d;
-                    font-size: 19px;
-                    font-weight: 600;
+            height: 88px;
+            background: #123b4a;
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                alignment: center;
+                spacing: 12px;
+                Rectangle {
+                    width: 46px;
+                    height: 46px;
+                    border-radius: 23px;
+                    background: #ffffff;
+                    Text {
+                        text: "BA";
+                        color: #123b4a;
+                        font-size: 17px;
+                        font-weight: 800;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
                 }
-                Text {
-                    text: "La estructura inicial está lista. Aquí construiremos las funciones de la aplicación.";
-                    color: #64748b;
-                    wrap: word-wrap;
+                VerticalLayout {
+                    spacing: 2px;
+                    Text { text: "BIBLIA ABIERTA"; color: #ffffff; font-size: 17px; font-weight: 800; }
+                    Text { text: "CUBA  ·  COMUNIDAD"; color: #d7e7e8; font-size: 10px; letter-spacing: 2px; }
+                }
+                Rectangle { background: transparent; }
+                Text { text: "✦"; color: #f4b544; font-size: 24px; }
+            }
+        }
+
+        // Main content
+        Rectangle {
+            background: #f5f7f8;
+            VerticalLayout {
+                padding-left: 18px;
+                padding-right: 18px;
+                padding-top: 18px;
+                padding-bottom: 12px;
+                spacing: 14px;
+
+                if page == 0 : VerticalLayout {
+                    spacing: 14px;
+                    Text { text: "¡Bienvenido!"; color: #153746; font-size: 27px; font-weight: 800; }
+                    Text { text: "Unidos en la Palabra y en la misión."; color: #6b7d84; font-size: 14px; }
+                    Rectangle {
+                        height: 245px;
+                        border-radius: 20px;
+                        background: #174a59;
+                        clip: true;
+                        VerticalLayout {
+                            padding: 22px;
+                            spacing: 12px;
+                            Text { text: "PROMESA DE HOY"; color: #f4c46c; font-size: 11px; font-weight: 800; letter-spacing: 2px; }
+                            Text {
+                                text: "«No temas, porque yo estoy contigo; no desmayes, porque yo soy tu Dios».";
+                                color: #ffffff;
+                                font-size: 22px;
+                                font-weight: 700;
+                                wrap: word-wrap;
+                            }
+                            Rectangle { background: transparent; }
+                            Text { text: "ISAÍAS 41:10"; color: #f4c46c; font-size: 12px; font-weight: 800; letter-spacing: 1px; }
+                            Text { text: "Una palabra de esperanza para comenzar el día."; color: #d4e5e7; font-size: 12px; }
+                        }
+                    }
+                    Text { text: "EN COMUNIDAD"; color: #75858b; font-size: 11px; font-weight: 800; letter-spacing: 2px; }
+                    Rectangle {
+                        background: #ffffff;
+                        border-radius: 16px;
+                        border-width: 1px;
+                        border-color: #e3e9eb;
+                        padding: 16px;
+                        height: 104px;
+                        HorizontalLayout {
+                            spacing: 12px;
+                            alignment: center;
+                            Text { text: "♡"; color: #dc9c32; font-size: 30px; }
+                            VerticalLayout {
+                                spacing: 4px;
+                                Text { text: "Creciendo juntos"; color: #153746; font-size: 16px; font-weight: 700; }
+                                Text { text: "Conoce las actividades y los encuentros de nuestra comunidad."; color: #708087; font-size: 12px; wrap: word-wrap; }
+                            }
+                        }
+                    }
+                }
+
+                if page == 1 : VerticalLayout {
+                    spacing: 12px;
+                    Text { text: "Contactos"; color: #153746; font-size: 27px; font-weight: 800; }
+                    Text { text: "Directorio de la familia de Biblia Abierta en Cuba."; color: #6b7d84; font-size: 13px; wrap: word-wrap; }
+                    if !contacts-unlocked : Rectangle {
+                        background: #ffffff;
+                        border-radius: 18px;
+                        border-width: 1px;
+                        border-color: #e3e9eb;
+                        padding: 20px;
+                        height: 250px;
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 12px;
+                            Text { text: "▣"; color: #d69b35; font-size: 38px; horizontal-alignment: center; }
+                            Text { text: "Directorio protegido"; color: #153746; font-size: 19px; font-weight: 800; horizontal-alignment: center; }
+                            Text { text: "Para ver los contactos necesitas introducir la contraseña autorizada."; color: #708087; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                            Button { text: "Introducir contraseña"; clicked => { show-password = true; } }
+                        }
+                    }
+                    if contacts-unlocked : Rectangle {
+                        background: #ffffff;
+                        border-radius: 16px;
+                        border-width: 1px;
+                        border-color: #e3e9eb;
+                        padding: 16px;
+                        height: 90px;
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 12px;
+                            Rectangle { width: 46px; height: 46px; border-radius: 23px; background: #e5f0ee;
+                                Text { text: "BA"; color: #174a59; font-size: 14px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+                            }
+                            VerticalLayout {
+                                spacing: 3px;
+                                Text { text: "Contacto de ejemplo"; color: #153746; font-size: 15px; font-weight: 700; }
+                                Text { text: "Pulsa para ver las opciones de contacto"; color: #7b898e; font-size: 11px; }
+                            }
+                            Rectangle { background: transparent; }
+                            Button { text: "Ver"; clicked => { show-contact = true; } }
+                        }
+                    }
+                    if contacts-unlocked : Text { text: "Los datos reales se cargarán desde el servicio y quedarán guardados en este teléfono."; color: #849197; font-size: 11px; wrap: word-wrap; }
+                }
+
+                if page == 2 : VerticalLayout {
+                    spacing: 12px;
+                    Text { text: "Actividades"; color: #153746; font-size: 27px; font-weight: 800; }
+                    Text { text: "Próximas actividades de nuestra comunidad."; color: #6b7d84; font-size: 13px; }
+                    Rectangle {
+                        background: #ffffff;
+                        border-radius: 18px;
+                        border-width: 1px;
+                        border-color: #e3e9eb;
+                        padding: 20px;
+                        height: 170px;
+                        VerticalLayout {
+                            spacing: 10px;
+                            Text { text: "AGENDA"; color: #d49a34; font-size: 11px; font-weight: 800; letter-spacing: 2px; }
+                            Text { text: "Las actividades aparecerán aquí"; color: #153746; font-size: 18px; font-weight: 700; }
+                            Text { text: "Cuando conectemos la API, se descargarán las actividades y podrás consultarlas incluso sin conexión."; color: #708087; font-size: 12px; wrap: word-wrap; }
+                        }
+                    }
+                }
+
+                if page == 3 : VerticalLayout {
+                    spacing: 12px;
+                    Text { text: "Programa del evento"; color: #153746; font-size: 27px; font-weight: 800; }
+                    Text { text: "Consulta el programa correspondiente a la fecha del encuentro."; color: #6b7d84; font-size: 13px; wrap: word-wrap; }
+                    Rectangle {
+                        background: #ffffff;
+                        border-radius: 18px;
+                        border-width: 1px;
+                        border-color: #e3e9eb;
+                        padding: 20px;
+                        height: 170px;
+                        VerticalLayout {
+                            spacing: 10px;
+                            Text { text: "EVENTO ACTUAL"; color: #d49a34; font-size: 11px; font-weight: 800; letter-spacing: 2px; }
+                            Text { text: "Programa por fecha"; color: #153746; font-size: 18px; font-weight: 700; }
+                            Text { text: "El programa se mostrará cuando la fecha del teléfono coincida con uno de los días del evento descargado."; color: #708087; font-size: 12px; wrap: word-wrap; }
+                        }
+                    }
                 }
             }
         }
 
-        Rectangle { background: transparent; }
-
-        Text {
-            text: "Desarrollada con Rust + Slint";
-            color: #94a3b8;
-            horizontal-alignment: center;
-            font-size: 12px;
+        // Bottom navigation
+        Rectangle {
+            height: 72px;
+            background: #ffffff;
+            border-width: 1px;
+            border-color: #e3e9eb;
+            HorizontalLayout {
+                padding-left: 5px;
+                padding-right: 5px;
+                spacing: 2px;
+                NavButton { caption: "Inicio"; glyph: "⌂"; active: page == 0; clicked => { page = 0; } }
+                NavButton { caption: "Contactos"; glyph: "♡"; active: page == 1; clicked => { page = 1; } }
+                NavButton { caption: "Actividades"; glyph: "▦"; active: page == 2; clicked => { page = 2; } }
+                NavButton { caption: "Programa"; glyph: "☷"; active: page == 3; clicked => { page = 3; } }
+            }
         }
     }
+
+    if show-password : Rectangle {
+        background: #990b1b22;
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+        TouchArea { clicked => { show-password = false; } }
+        Rectangle {
+            x: 24px; y: parent.height / 2 - 145px;
+            width: parent.width - 48px; height: 290px;
+            background: #ffffff; border-radius: 20px;
+            VerticalLayout {
+                padding: 22px; spacing: 12px;
+                Text { text: "Acceso a contactos"; color: #153746; font-size: 20px; font-weight: 800; }
+                Text { text: "Introduce la contraseña facilitada por la organización."; color: #708087; font-size: 12px; wrap: word-wrap; }
+                LineEdit { placeholder-text: "Contraseña"; }
+                Button { text: "Continuar"; clicked => { root.unlock-contacts(""); root.show-password = false; } }
+                Button { text: "Cancelar"; clicked => { root.show-password = false; } }
+            }
+        }
+    }
+
+    if show-contact : Rectangle {
+        background: #990b1b22;
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+        TouchArea { clicked => { show-contact = false; } }
+        Rectangle {
+            x: 22px; y: parent.height / 2 - 155px;
+            width: parent.width - 44px; height: 310px;
+            background: #ffffff; border-radius: 20px;
+            VerticalLayout {
+                padding: 20px; spacing: 10px;
+                Text { text: "Información de contacto"; color: #153746; font-size: 19px; font-weight: 800; }
+                Text { text: selected-contact; color: #174a59; font-size: 16px; font-weight: 700; }
+                Text { text: selected-phone; color: #708087; font-size: 12px; }
+                Button { text: "Llamar"; clicked => { root.contact-action("call", root.selected-phone); } }
+                Button { text: "Enviar SMS"; clicked => { root.contact-action("sms", root.selected-phone); } }
+                Button { text: "Enviar correo"; clicked => { root.contact-action("email", root.selected-email); } }
+                Button { text: "Cerrar"; clicked => { root.show-contact = false; } }
+            }
+        }
+    }
+}
+
+component NavButton inherits Rectangle {
+    in property <string> caption;
+    in property <string> glyph;
+    in property <bool> active;
+    callback clicked;
+    background: active ? #eaf2f1 : #ffffff;
+    border-radius: 10px;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 2px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.glyph; color: root.active ? #174a59 : #849197; font-size: 19px; horizontal-alignment: center; }
+            Text { text: root.caption; color: root.active ? #174a59 : #849197; font-size: 9px; font-weight: root.active ? 700 : 500; horizontal-alignment: center; }
+        }
+    }
+    TouchArea { clicked => { root.clicked(); } }
 }
