@@ -2,7 +2,7 @@ slint::include_modules!();
 
 use chrono::Datelike;
 use serde_json::Value;
-use std::{thread, time::Duration};
+use std::{sync::{Arc, Mutex}, thread, time::Duration};
 
 const CONFIG_URL: &str = "https://raw.githubusercontent.com/norielpro/appobranacional/main/data/biblia_abierta_cuba_datos_demo.json";
 
@@ -67,7 +67,7 @@ fn apply_config(window: &MainWindow, config: Value) {
 // This function runs only after the Slint event loop has started.
 // Network work stays on a background thread and has a timeout, so the
 // first screen never depends on Internet access.
-fn start_remote_config_load(weak: slint::Weak<MainWindow>) {
+fn start_remote_config_load(weak: slint::Weak<MainWindow>, contacts_key: Arc<Mutex<Option<String>>>) {
     thread::spawn(move || {
         let result = reqwest::blocking::Client::builder()
             .connect_timeout(Duration::from_secs(8))
@@ -79,6 +79,8 @@ fn start_remote_config_load(weak: slint::Weak<MainWindow>) {
 
         match result {
             Ok(config) => {
+                let key = config.pointer("/acceso/clave_contactos").and_then(Value::as_str).map(str::to_string);
+                if let Ok(mut stored) = contacts_key.lock() { *stored = key; }
                 let _ = weak.upgrade_in_event_loop(move |ui| apply_config(&ui, config));
             }
             Err(error) => {
@@ -107,11 +109,34 @@ fn android_main(app: slint::android::AndroidApp) {
         }
     };
 
+    // The access key is read from the central JSON, not hardcoded in the APK.
+    let contacts_key: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+    let key_for_callback = contacts_key.clone();
+    let weak_for_callback = window.as_weak();
+    window.on_verify_contacts(move |entered| {
+        let expected = key_for_callback.lock().ok().and_then(|stored| stored.clone());
+        if let Some(ui) = weak_for_callback.upgrade() {
+            match expected {
+                None => ui.set_contacts_message("Todavía se están cargando los datos. Inténtalo de nuevo.".into()),
+                Some(expected_key) if !expected_key.is_empty() && entered.as_str() == expected_key => {
+                    ui.set_contacts_unlocked(true);
+                    ui.set_contacts_message("Clave correcta.".into());
+                    ui.set_contacts_password("".into());
+                }
+                _ => {
+                    ui.set_contacts_message("Contraseña incorrecta. Comprueba e inténtalo otra vez.".into());
+                    ui.set_contacts_password("".into());
+                }
+            }
+        }
+    });
+
     // Show the local screen first. The timer starts the JSON request only
     // after Android has entered Slint's event loop.
     let weak = window.as_weak();
+    let key_for_loader = contacts_key.clone();
     let _ = slint::Timer::single_shot(Duration::from_millis(700), move || {
-        start_remote_config_load(weak);
+        start_remote_config_load(weak, key_for_loader);
     });
 
     if let Err(error) = window.run() {
