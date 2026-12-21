@@ -34,7 +34,7 @@ function applyPromise() {
 function render(page=currentPage) {
   currentPage=page;
   document.querySelectorAll(".nav-item").forEach(b=>{ const active=Number(b.dataset.go)===page; b.classList.toggle("active",active); b.setAttribute("aria-current",active?"page":"false"); });
-  const views=[homeView,contactsView,activitiesView,programView,historyView];
+  const views=[homeView,contactsView,activitiesView,programView,othersView];
   $("#content").innerHTML='<section class="page space-y-4">'+views[page]()+'</section>';
   if(page===0) applyPromise();
   $("#content").scrollTo({top:0,behavior:"smooth"});
@@ -162,8 +162,8 @@ function programView() {
   (p.sesiones||[]).forEach(s=>{ html+='<div class="flex gap-3 border-t border-slate-100 py-3"><span class="w-14 shrink-0 text-xs font-extrabold text-teal">'+esc(s.hora_inicio||"--:--")+'</span><div><p class="text-sm font-bold">'+esc(s.titulo||"Actividad")+'</p><p class="mt-1 text-xs text-slate-500">'+esc(s.participante||"Participante por confirmar")+'</p></div></div>'; });
   return html+'</div></div>';
 }
-function historyView() {
-  return '<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Nuestra identidad</p><h1 class="mt-1 text-3xl font-extrabold">Nuestra historia</h1><p class="mt-1 text-sm text-slate-500">Una obra de fe, servicio y proclamación del Evangelio en Cuba.</p></div><div class="hero rounded-[24px] p-5 text-white"><p class="text-[10px] font-extrabold tracking-[.2em] text-[#f3cf82]">BIBLIA ABIERTA EN CUBA</p><h2 class="mt-3 text-2xl font-extrabold">Una historia de fe y servicio</h2><p class="mt-3 text-sm leading-relaxed text-white/80">La historia de esta obra forma parte de la labor de las Iglesias de la Biblia Abierta y de generaciones de creyentes, pastores y misioneros que han servido en el país.</p></div><div class="card p-5"><h2 class="font-extrabold">Conoce nuestra historia</h2><p class="mt-2 text-sm leading-relaxed text-slate-500">Consulta la información oficial publicada por Biblia Abierta Cuba.</p><a class="mt-4 inline-flex items-center rounded-xl bg-teal px-4 py-3 text-sm font-bold text-white" href="https://ibacuba.org/about" target="_blank" rel="noopener">Visitar sitio oficial ↗</a></div>';
+function othersView() {
+  return '<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Nuestra identidad</p><h1 class="mt-1 text-3xl font-extrabold">Otros</h1><p class="mt-1 text-sm text-slate-500">Historia y canales oficiales de comunicación.</p></div><div class="card p-5"><p class="text-[10px] font-extrabold tracking-[.18em] text-teal">BIBLIA ABIERTA CUBA</p><h2 class="mt-2 text-lg font-extrabold">Nuestra historia</h2><p class="mt-2 text-sm leading-relaxed text-slate-500">Conoce la historia de la obra y su labor en Cuba.</p><a class="mt-4 inline-flex items-center rounded-xl bg-teal px-4 py-3 text-sm font-bold text-white" href="https://ibacuba.org/about" target="_blank" rel="noopener">Leer nuestra historia ↗</a></div><div class="card p-5"><h2 class="font-extrabold">Redes sociales oficiales</h2><p class="mt-1 text-sm text-slate-500">Síguenos y mantente conectado con la obra.</p><div class="mt-4 grid grid-cols-2 gap-3"><a class="contact-action text-center" href="https://www.facebook.com/ibacuba" target="_blank" rel="noopener">Facebook</a><a class="contact-action text-center" href="https://t.me/IBACuba" target="_blank" rel="noopener">Telegram</a><a class="contact-action text-center" href="https://www.youtube.com/@ibacuba" target="_blank" rel="noopener">YouTube</a><a class="contact-action text-center" href="mailto:dmoreno051973@gmail.com">E-mail</a></div><p class="mt-3 text-[11px] text-slate-400">Enlaces publicados en la página oficial de Contacto de ibacuba.org.</p></div>';
 }
 let configFetchPromise = null;
 function readCachedConfig() {
