@@ -29,3 +29,5 @@ button,input { font:inherit; }
 .field:focus { border-color:#0f6470; box-shadow:0 0 0 3px rgba(15,100,112,.12); }
 .btn-primary { border-radius:13px; background:#0f6470; color:#fff; padding:13px 18px; font-weight:700; }
 .contact-action { border:1px solid #e2eaec; border-radius:11px; padding:8px 11px; color:#0f6470; font-size:12px; font-weight:700; }
+
+#contact-search { min-width:0; }
