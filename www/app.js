@@ -187,9 +187,52 @@ function downloadPdf(title, paragraphs) {
   const safe=String(title||"documento").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").toLowerCase();
   doc.save((safe||"documento")+".pdf");
 }
-function programText(program) {
-  const lines=[program.nombre_evento||"Programa", "Fecha: "+dateLabel(program.fecha), "Lugar: "+(program.lugar||"Por confirmar"), "", ...(program.sesiones||[]).flatMap(s=>[(s.hora_inicio||"Hora por confirmar")+" - "+(s.hora_fin||""),s.titulo||"Actividad","Participante: "+(s.participante||"Por confirmar"),""])];
+function programGroups() {
+  const groups=new Map();
+  programs().forEach(program=>{
+    const event=events().find(e=>String(e.id||"")===String(program.evento_id||""));
+    const key=String(program.evento_id||program.nombre_evento||program.id||"programa");
+    if(!groups.has(key)) groups.set(key,{key,eventId:program.evento_id||"",title:event?.titulo||program.nombre_evento||"Programa del evento",place:event?[event.lugar,event.ciudad,event.provincia].filter(valid).join(", "):(program.lugar||"Por confirmar"),days:[]});
+    const group=groups.get(key);
+    const day={date:program.fecha||"",sessions:Array.isArray(program.sesiones)?program.sesiones:[]};
+    group.days.push(day);
+  });
+  for(const group of groups.values()) {
+    group.days.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+    group.days.forEach(day=>day.sessions.sort((a,b)=>String(a.hora_inicio||"99:99").localeCompare(String(b.hora_inicio||"99:99"))));
+  }
+  return [...groups.values()];
+}
+function programText(group) {
+  const lines=[group.title,"Lugar: "+(group.place||"Por confirmar"),""];
+  group.days.forEach((day,index)=>{
+    lines.push("DÍA "+(index+1)+" — "+dateLabel(day.date));
+    if(!day.sessions.length) lines.push("Horario y actividades por confirmar.");
+    day.sessions.forEach(session=>{
+      const hours=[session.hora_inicio,session.hora_fin].filter(valid).join(" – ")||"Hora por confirmar";
+      lines.push(hours+" | "+(session.titulo||"Actividad"));
+      lines.push("Participante: "+(session.participante||"Por confirmar"));
+      if(valid(session.notas)) lines.push("Notas: "+session.notas);
+    });
+    lines.push("");
+  });
+  lines.push("Biblia Abierta Cuba");
   return lines.join("\n");
+}
+function programPdfParagraphs(group) {
+  const paragraphs=["Lugar: "+(group.place||"Por confirmar")];
+  group.days.forEach((day,index)=>{
+    paragraphs.push("DÍA "+(index+1)+" — "+dateLabel(day.date));
+    if(!day.sessions.length) paragraphs.push("Horario y actividades por confirmar.");
+    day.sessions.forEach(session=>{
+      paragraphs.push([([session.hora_inicio,session.hora_fin].filter(valid).join(" – ")||"Hora por confirmar"),session.titulo||"Actividad"].join(" | "));
+      paragraphs.push("Participante: "+(session.participante||"Por confirmar"));
+      if(valid(session.notas)) paragraphs.push("Notas: "+session.notas);
+    });
+    paragraphs.push("");
+  });
+  paragraphs.push("Biblia Abierta Cuba");
+  return paragraphs;
 }
 async function scheduleEventReminder(event) {
   if(!event.fecha_inicio) { alert("Esta actividad no tiene fecha confirmada."); return; }
@@ -216,11 +259,12 @@ async function scheduleEventReminder(event) {
   return html;
 }
 function programView() {
-  const list=programs();
-  let html='<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Agenda de encuentros</p><h1 class="mt-1 text-3xl font-extrabold">Programa</h1><p class="mt-1 text-sm text-slate-500">Consulta, comparte o descarga los programas publicados.</p></div>';
+  const list=programGroups();
+  let html='<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Agenda de encuentros</p><h1 class="mt-1 text-3xl font-extrabold">Programa completo</h1><p class="mt-1 text-sm text-slate-500">Cada evento reúne todos sus días y actividades, ordenados por fecha y hora.</p></div>';
   if(!list.length) return html+emptyState("No hay programas publicados.");
-  list.forEach(p=>{
-    html+='<article class="card p-4"><h2 class="text-lg font-extrabold">'+esc(p.nombre_evento||"Programa del evento")+'</h2><p class="mt-1 text-xs text-slate-500">'+esc(dateLabel(p.fecha))+' · '+esc(p.lugar||"Lugar por confirmar")+'</p><div class="mt-4 space-y-0">'+(p.sesiones||[]).map(s=>'<div class="flex gap-3 border-t border-slate-100 py-3"><span class="w-14 shrink-0 text-xs font-extrabold text-teal">'+esc(s.hora_inicio||"--:--")+'</span><div><p class="text-sm font-bold">'+esc(s.titulo||"Actividad")+'</p><p class="mt-1 text-xs text-slate-500">'+esc(s.participante||"Participante por confirmar")+'</p></div></div>').join("")+'</div><div class="mt-4 grid grid-cols-2 gap-2"><button type="button" data-pdf-program="'+esc(p.id||"")+'" class="contact-action">Descargar PDF</button><button type="button" data-share-program="'+esc(p.id||"")+'" class="contact-action">Compartir</button></div></article>';
+  list.forEach((group,index)=>{
+    const dayMarkup=group.days.map((day,dayIndex)=>'<section class="mt-4"><h3 class="rounded-xl bg-[#e5f1ef] px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-teal">Día '+(dayIndex+1)+' · '+esc(dateLabel(day.date))+'</h3>'+(day.sessions.length?day.sessions.map(session=>'<div class="flex gap-3 border-b border-slate-100 py-3"><span class="w-[92px] shrink-0 text-xs font-extrabold text-teal">'+esc([session.hora_inicio,session.hora_fin].filter(valid).join(" – ")||"Hora por confirmar")+'</span><div class="min-w-0"><p class="text-sm font-bold">'+esc(session.titulo||"Actividad")+'</p><p class="mt-1 text-xs text-slate-500">'+esc(session.participante||"Participante por confirmar")+'</p>'+(valid(session.notas)?'<p class="mt-1 text-xs text-slate-500">'+esc(session.notas)+'</p>':"")+'</div></div>').join(""):'<p class="py-3 text-xs text-slate-500">Horario y actividades por confirmar.</p>')+'</section>').join("");
+    html+='<article class="card p-4"><h2 class="text-lg font-extrabold">'+esc(group.title)+'</h2><p class="mt-1 text-xs text-slate-500">'+group.days.length+' día(s) · '+esc(group.place||"Lugar por confirmar")+'</p>'+dayMarkup+'<div class="mt-4 grid grid-cols-2 gap-2"><button type="button" data-pdf-program-group="'+index+'" class="contact-action">Descargar PDF completo</button><button type="button" data-share-program-group="'+index+'" class="contact-action">Compartir completo</button></div></article>';
   });
   return html;
 }
@@ -258,8 +302,8 @@ document.addEventListener("click",event=>{
   const shareEvent=event.target.closest("[data-share-event]"); if(shareEvent){const item=eventById(shareEvent.dataset.shareEvent);if(item) void shareText(item.titulo||"Actividad",eventShareText(item));return;}
   const pdfEvent=event.target.closest("[data-pdf-event]"); if(pdfEvent){const item=eventById(pdfEvent.dataset.pdfEvent);if(item) downloadPdf(item.titulo||"Actividad",[item.descripcion||"", "Fecha: "+dateLabel(item.fecha_inicio)+(item.fecha_fin&&item.fecha_fin!==item.fecha_inicio?" al "+dateLabel(item.fecha_fin):""),"Hora: "+(item.hora_inicio||"Por confirmar"),"Lugar: "+([item.lugar,item.ciudad,item.provincia].filter(valid).join(", ")||"Por confirmar"),"Organiza: "+(item.organizador||"Por confirmar"),"Biblia Abierta Cuba"]);return;}
   const remind=event.target.closest("[data-remind-event]"); if(remind){const item=eventById(remind.dataset.remindEvent);if(item) void scheduleEventReminder(item);return;}
-  const pdfProgram=event.target.closest("[data-pdf-program]"); if(pdfProgram){const item=programById(pdfProgram.dataset.pdfProgram);if(item) downloadPdf(item.nombre_evento||"Programa",[programText(item)]);return;}
-  const shareProgram=event.target.closest("[data-share-program]"); if(shareProgram){const item=programById(shareProgram.dataset.shareProgram);if(item) void shareText(item.nombre_evento||"Programa",programText(item));return;}
+  const pdfProgram=event.target.closest("[data-pdf-program-group]"); if(pdfProgram){const group=programGroups()[Number(pdfProgram.dataset.pdfProgramGroup)];if(group) downloadPdf(group.title,programPdfParagraphs(group));return;}
+  const shareProgram=event.target.closest("[data-share-program-group]"); if(shareProgram){const group=programGroups()[Number(shareProgram.dataset.shareProgramGroup)];if(group) void shareText(group.title,programText(group));return;}
   const close=event.target.closest("[data-close-contact]"); if(close){ $("#contact-modal")?.remove(); return; } const contact=event.target.closest("[data-contact-index]"); if(contact){ openContactModal(Number(contact.dataset.contactIndex)); return; } const button=event.target.closest("[data-go]"); if(button) render(Number(button.dataset.go)); });
 document.addEventListener("keydown",event=>{ if(event.key==="Escape") $("#contact-modal")?.remove(); });
 // Ignora la caché antigua de configuración (que podía contener actividades ya eliminadas).
