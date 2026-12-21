@@ -24,3 +24,10 @@ slint-build = "1.19"
 [package.metadata.android]
 package = "com.norielpro.appobranacional"
 apk_name = "appobranacional"
+
+[profile.dev]
+opt-level = "s"
+debug = 0
+strip = "symbols"
+codegen-units = 1
+incremental = false
