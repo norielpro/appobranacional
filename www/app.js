@@ -1,3 +1,6 @@
+import { LocalNotifications } from "@capacitor/local-notifications";
+import { Share } from "@capacitor/share";
+import { jsPDF } from "jspdf";
 const CONFIG_URL = "https://raw.githubusercontent.com/norielpro/appobranacional/main/data/biblia_abierta_cuba_datos_demo.json";
 const CONFIG_CACHE = "bac_config_v2";
 const PROMISE_LAUNCH_KEY = "bac_promise_launch_count_v1";
@@ -156,12 +159,59 @@ function openContactModal(index) {
   document.body.appendChild(overlay);
 }
 
-function activitiesView() {
+
+function eventById(id) { return events().find(e=>String(e.id||"")===String(id)); }
+function programById(id) { return programs().find(p=>String(p.id||"")===String(id)); }
+function eventShareText(event) {
+  return [event.titulo||"Actividad",event.descripcion||"", "Fecha: "+dateLabel(event.fecha_inicio)+(event.fecha_fin&&event.fecha_fin!==event.fecha_inicio?" al "+dateLabel(event.fecha_fin):""), "Hora: "+(event.hora_inicio||"Por confirmar"), "Lugar: "+([event.lugar,event.ciudad,event.provincia].filter(valid).join(", ")||"Por confirmar"), "Biblia Abierta Cuba"].filter(Boolean).join("\n");
+}
+async function shareText(title,textValue) {
+  try { await Share.share({title,text:textValue,dialogTitle:"Compartir"}); }
+  catch(error) {
+    if(navigator.share) { try { await navigator.share({title,text:textValue}); return; } catch(e) { if(e.name==="AbortError") return; } }
+    try { await navigator.clipboard.writeText(textValue); alert("Información copiada para compartir."); } catch { alert("No fue posible abrir las opciones para compartir."); }
+  }
+}
+function downloadPdf(title, paragraphs) {
+  const doc=new jsPDF({unit:"mm",format:"a4"});
+  const pageWidth=doc.internal.pageSize.getWidth(), margin=18, maxWidth=pageWidth-margin*2;
+  let y=22;
+  doc.setFont("helvetica","bold"); doc.setFontSize(18);
+  const heading=doc.splitTextToSize(title, maxWidth); doc.text(heading,margin,y); y+=heading.length*9+5;
+  doc.setFont("helvetica","normal"); doc.setFontSize(11);
+  paragraphs.forEach(value=>{
+    const lines=doc.splitTextToSize(String(value||""),maxWidth);
+    if(y+lines.length*6>280){doc.addPage();y=20;}
+    doc.text(lines,margin,y); y+=lines.length*6+4;
+  });
+  const safe=String(title||"documento").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").toLowerCase();
+  doc.save((safe||"documento")+".pdf");
+}
+function programText(program) {
+  const lines=[program.nombre_evento||"Programa", "Fecha: "+dateLabel(program.fecha), "Lugar: "+(program.lugar||"Por confirmar"), "", ...(program.sesiones||[]).flatMap(s=>[(s.hora_inicio||"Hora por confirmar")+" - "+(s.hora_fin||""),s.titulo||"Actividad","Participante: "+(s.participante||"Por confirmar"),""])];
+  return lines.join("\n");
+}
+async function scheduleEventReminder(event) {
+  if(!event.fecha_inicio) { alert("Esta actividad no tiene fecha confirmada."); return; }
+  try {
+    let permission=await LocalNotifications.checkPermissions();
+    if(permission.display!=="granted") permission=await LocalNotifications.requestPermissions();
+    if(permission.display!=="granted") { alert("No se concedió permiso para las notificaciones."); return; }
+    const date=new Date(event.fecha_inicio+"T09:00:00");
+    const reminder=new Date(date); reminder.setDate(reminder.getDate()-1);
+    if(reminder<=new Date()) { alert("La fecha de recordatorio ya pasó. No se programó una notificación."); return; }
+    const id=200000+(Array.from(String(event.id||event.titulo||"evento")).reduce((a,ch)=>(a*31+ch.charCodeAt(0))%700000,7));
+    try { await LocalNotifications.cancel({notifications:[{id}]}); } catch {}
+    await LocalNotifications.schedule({notifications:[{id,title:"Próxima actividad: "+(event.titulo||"Biblia Abierta Cuba"),body:"Mañana: "+dateLabel(event.fecha_inicio)+". "+(event.hora_inicio||"Hora por confirmar"),schedule:{at:reminder},smallIcon:"ic_stat_icon_config_sample"}]});
+    alert("Recordatorio activado para el día anterior a la actividad.");
+  } catch(error) { console.error(error); alert("No se pudo programar el recordatorio. Comprueba los permisos de notificación."); }
+}
+\nfunction activitiesView() {
   let html='<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Vida de la comunidad</p><h1 class="mt-1 text-3xl font-extrabold">Actividades</h1><p class="mt-1 text-sm text-slate-500">Próximos encuentros y celebraciones.</p></div>';
   const list=events(); if(!list.length) return html+emptyState("No hay actividades publicadas.");
   list.forEach(event=>{
     const place=[event.lugar,event.ciudad,event.provincia].filter(valid).join(", ")||"Lugar por confirmar";
-    html+='<article class="card p-4"><div class="flex items-start justify-between gap-3"><span class="rounded-full bg-[#e5f1ef] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-teal">'+esc(event.tipo||"Actividad")+'</span><span class="text-right text-[11px] font-semibold text-slate-400">'+esc(event.estado||"Programada")+'</span></div><h2 class="mt-3 text-lg font-extrabold">'+esc(event.titulo||"Actividad")+'</h2><p class="mt-1 text-sm leading-relaxed text-slate-500">'+esc(event.descripcion||"Más información próximamente.")+'</p><div class="mt-4 space-y-1 text-xs text-slate-600"><p>▦ '+esc(dateLabel(event.fecha_inicio))+(event.fecha_fin&&event.fecha_fin!==event.fecha_inicio?" – "+esc(dateLabel(event.fecha_fin)):"")+'</p><p>◷ '+esc(event.hora_inicio||"Hora por confirmar")+'</p><p>⌖ '+esc(place)+'</p></div></article>';
+    html+='<article class="card p-4"><div class="flex items-start justify-between gap-3"><span class="rounded-full bg-[#e5f1ef] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-teal">'+esc(event.tipo||"Actividad")+'</span><span class="text-right text-[11px] font-semibold text-slate-400">'+esc(event.estado||"Programada")+'</span></div><h2 class="mt-3 text-lg font-extrabold">'+esc(event.titulo||"Actividad")+'</h2><p class="mt-1 text-sm leading-relaxed text-slate-500">'+esc(event.descripcion||"Más información próximamente.")+'</p><div class="mt-4 space-y-1 text-xs text-slate-600"><p>▦ '+esc(dateLabel(event.fecha_inicio))+(event.fecha_fin&&event.fecha_fin!==event.fecha_inicio?" – "+esc(dateLabel(event.fecha_fin)):"")+'</p><p>◷ '+esc(event.hora_inicio||"Hora por confirmar")+'</p><p>⌖ '+esc(place)+'</p></div><div class="mt-4 grid grid-cols-3 gap-2"><button type="button" class="contact-action" data-share-event="'+esc(event.id||"")+'">Compartir</button><button type="button" class="contact-action" data-pdf-event="'+esc(event.id||"")+'">PDF</button><button type="button" class="contact-action" data-remind-event="'+esc(event.id||"")+'">Avisarme</button></div></article>';
   });
   return html;
 }
@@ -169,7 +219,7 @@ function programView() {
   const p=programs().find(item=>item.fecha===today());
   let html='<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Agenda del encuentro</p><h1 class="mt-1 text-3xl font-extrabold">Programa</h1><p class="mt-1 text-sm text-slate-500">Programa correspondiente a la fecha de hoy.</p></div>';
   if(!p) return html+emptyState("No hay un programa publicado para hoy.");
-  html+='<div class="card p-4"><h2 class="text-lg font-extrabold">'+esc(p.nombre_evento||"Programa del evento")+'</h2><p class="mt-1 text-xs text-slate-500">'+esc(p.lugar||"Lugar por confirmar")+'</p><div class="mt-4 space-y-0">';
+  html+='<div class="card p-4"><h2 class="text-lg font-extrabold">'+esc(p.nombre_evento||"Programa del evento")+'</h2><p class="mt-1 text-xs text-slate-500">'+esc(p.lugar||"Lugar por confirmar")+'</p><button type="button" data-pdf-program="'+esc(p.id||"")+'" class="contact-action mt-3 w-full">Descargar programa en PDF</button><button type="button" data-share-program="'+esc(p.id||"")+'" class="contact-action mt-2 w-full">Compartir programa</button><div class="mt-4 space-y-0">';
   (p.sesiones||[]).forEach(s=>{ html+='<div class="flex gap-3 border-t border-slate-100 py-3"><span class="w-14 shrink-0 text-xs font-extrabold text-teal">'+esc(s.hora_inicio||"--:--")+'</span><div><p class="text-sm font-bold">'+esc(s.titulo||"Actividad")+'</p><p class="mt-1 text-xs text-slate-500">'+esc(s.participante||"Participante por confirmar")+'</p></div></div>'; });
   return html+'</div></div>';
 }
@@ -204,6 +254,11 @@ document.addEventListener("click",event=>{
   const favorite=event.target.closest("[data-favorite-index]"); if(favorite){toggleFavorite(Number(favorite.dataset.favoriteIndex));return;}
   const filter=event.target.closest("[data-contact-filter]"); if(filter){favoritesOnly=filter.dataset.contactFilter==="favorites";render(1);return;}
   const save=event.target.closest("[data-save-contact]"); if(save){const person=contacts[Number(save.dataset.saveContact)]; if(person) void saveContactToPhone(person);return;}
+  const shareEvent=event.target.closest("[data-share-event]"); if(shareEvent){const item=eventById(shareEvent.dataset.shareEvent);if(item) void shareText(item.titulo||"Actividad",eventShareText(item));return;}
+  const pdfEvent=event.target.closest("[data-pdf-event]"); if(pdfEvent){const item=eventById(pdfEvent.dataset.pdfEvent);if(item) downloadPdf(item.titulo||"Actividad",[item.descripcion||"", "Fecha: "+dateLabel(item.fecha_inicio)+(item.fecha_fin&&item.fecha_fin!==item.fecha_inicio?" al "+dateLabel(item.fecha_fin):""),"Hora: "+(item.hora_inicio||"Por confirmar"),"Lugar: "+([item.lugar,item.ciudad,item.provincia].filter(valid).join(", ")||"Por confirmar"),"Organiza: "+(item.organizador||"Por confirmar"),"Biblia Abierta Cuba"]);return;}
+  const remind=event.target.closest("[data-remind-event]"); if(remind){const item=eventById(remind.dataset.remindEvent);if(item) void scheduleEventReminder(item);return;}
+  const pdfProgram=event.target.closest("[data-pdf-program]"); if(pdfProgram){const item=programById(pdfProgram.dataset.pdfProgram);if(item) downloadPdf(item.nombre_evento||"Programa",[programText(item)]);return;}
+  const shareProgram=event.target.closest("[data-share-program]"); if(shareProgram){const item=programById(shareProgram.dataset.shareProgram);if(item) void shareText(item.nombre_evento||"Programa",programText(item));return;}
   const close=event.target.closest("[data-close-contact]"); if(close){ $("#contact-modal")?.remove(); return; } const contact=event.target.closest("[data-contact-index]"); if(contact){ openContactModal(Number(contact.dataset.contactIndex)); return; } const button=event.target.closest("[data-go]"); if(button) render(Number(button.dataset.go)); });
 document.addEventListener("keydown",event=>{ if(event.key==="Escape") $("#contact-modal")?.remove(); });
 // Ignora la caché antigua de configuración (que podía contener actividades ya eliminadas).
