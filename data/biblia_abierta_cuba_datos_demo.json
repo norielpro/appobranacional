@@ -219,6 +219,24 @@
         "inscripcion_url": "",
         "estado": "por_confirmar",
         "visible": true
+      },
+      {
+        "id": "act_2027_004",
+        "titulo": "Convención Distrital Occidente",
+        "descripcion": "Convención Distrital Occidente.",
+        "tipo": "convencion",
+        "fecha_inicio": "2027-01-26",
+        "fecha_fin": "2027-01-28",
+        "hora_inicio": "",
+        "hora_fin": "",
+        "lugar": "",
+        "ciudad": "",
+        "provincia": "",
+        "organizador": "",
+        "imagen": "",
+        "inscripcion_url": "",
+        "estado": "programada",
+        "visible": true
       }
     ]
   },
