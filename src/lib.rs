@@ -2,7 +2,7 @@ slint::include_modules!();
 
 use chrono::Datelike;
 use serde_json::Value;
-use std::thread;
+use std::{thread, time::Duration};
 
 const CONFIG_URL: &str = "https://raw.githubusercontent.com/norielpro/appobranacional/main/data/biblia_abierta_cuba_datos_demo.json";
 
@@ -64,10 +64,16 @@ fn apply_config(window: &MainWindow, config: Value) {
     window.set_sync_status("Datos actualizados desde Internet".into());
 }
 
-pub fn load_remote_config(window: &MainWindow) {
-    let weak = window.as_weak();
+// This function runs only after the Slint event loop has started.
+// Network work stays on a background thread and has a timeout, so the
+// first screen never depends on Internet access.
+fn start_remote_config_load(weak: slint::Weak<MainWindow>) {
     thread::spawn(move || {
-        let result = reqwest::blocking::get(CONFIG_URL)
+        let result = reqwest::blocking::Client::builder()
+            .connect_timeout(Duration::from_secs(8))
+            .timeout(Duration::from_secs(15))
+            .build()
+            .and_then(|client| client.get(CONFIG_URL).send())
             .and_then(|response| response.error_for_status())
             .and_then(|response| response.json::<Value>());
 
@@ -76,7 +82,7 @@ pub fn load_remote_config(window: &MainWindow) {
                 let _ = weak.upgrade_in_event_loop(move |ui| apply_config(&ui, config));
             }
             Err(error) => {
-                let message = format!("No se pudo actualizar: {error}");
+                let message = format!("Sin conexión: se muestran los datos disponibles. ({error})");
                 let _ = weak.upgrade_in_event_loop(move |ui| {
                     ui.set_sync_status(message.into());
                 });
@@ -85,12 +91,30 @@ pub fn load_remote_config(window: &MainWindow) {
     });
 }
 
-/// Android entry point used by android-activity / Slint.
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 fn android_main(app: slint::android::AndroidApp) {
-    slint::android::init(app).expect("failed to initialize Slint Android backend");
-    let window = MainWindow::new().expect("failed to create main window");
-    load_remote_config(&window);
-    window.run().expect("failed to run application");
+    if let Err(error) = slint::android::init(app) {
+        eprintln!("No se pudo iniciar Slint en Android: {error}");
+        return;
+    }
+
+    let window = match MainWindow::new() {
+        Ok(window) => window,
+        Err(error) => {
+            eprintln!("No se pudo crear la ventana principal: {error}");
+            return;
+        }
+    };
+
+    // Show the local screen first. The timer starts the JSON request only
+    // after Android has entered Slint's event loop.
+    let weak = window.as_weak();
+    let _ = slint::Timer::single_shot(Duration::from_millis(700), move || {
+        start_remote_config_load(weak);
+    });
+
+    if let Err(error) = window.run() {
+        eprintln!("Error en la ventana principal: {error}");
+    }
 }
