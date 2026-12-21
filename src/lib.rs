@@ -105,7 +105,7 @@ fn format_contacts(value: &Value) -> Option<String> {
         }
         blocks.push(lines.join("\\n"));
     }
-    if blocks.is_empty() { None } else { Some(blocks.join("\\n\\n────────────\\n\\n")) }
+    if blocks.is_empty() { None } else { Some(blocks.join("\n\n────────────\n\n")) }
 }
 
 fn load_contacts(url: String, weak: slint::Weak<MainWindow>) {
@@ -160,7 +160,9 @@ fn start_remote_config_load(weak: slint::Weak<MainWindow>, contacts_key: Arc<Mut
         match result {
             Ok(config) => {
                 let key = config.pointer("/acceso/clave_contactos").and_then(Value::as_str).map(str::to_string);
+                let url = config.pointer("/contactos/url_api").and_then(Value::as_str).map(str::to_string);
                 if let Ok(mut stored) = contacts_key.lock() { *stored = key; }
+                if let Ok(mut stored) = contacts_url.lock() { *stored = url; }
                 let _ = weak.upgrade_in_event_loop(move |ui| apply_config(&ui, config));
             }
             Err(error) => {
@@ -193,6 +195,7 @@ fn android_main(app: slint::android::AndroidApp) {
     let contacts_key: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));\n    let contacts_url: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
     let key_for_callback = contacts_key.clone();
     let weak_for_callback = window.as_weak();
+    let url_for_callback = contacts_url.clone();
     window.on_verify_contacts(move |entered| {
         let expected = key_for_callback.lock().ok().and_then(|stored| stored.clone());
         if let Some(ui) = weak_for_callback.upgrade() {
@@ -200,8 +203,12 @@ fn android_main(app: slint::android::AndroidApp) {
                 None => ui.set_contacts_message("Todavía se están cargando los datos. Inténtalo de nuevo.".into()),
                 Some(expected_key) if !expected_key.is_empty() && entered.as_str() == expected_key.as_str() => {
                     ui.set_contacts_unlocked(true);
-                    ui.set_contacts_message("Clave correcta.".into());
+                    ui.set_contacts_message("Clave correcta. Descargando directorio...".into());
                     ui.set_contacts_password("".into());
+                    ui.set_contacts_text("Cargando contactos...".into());
+                    let url = url_for_callback.lock().ok().and_then(|stored| stored.clone());
+                    if let Some(url) = url { load_contacts(url, weak_for_callback.clone()); }
+                    else { ui.set_contacts_text("La configuración no contiene la dirección de la API de contactos.".into()); }
                 }
                 _ => {
                     ui.set_contacts_message("Contraseña incorrecta. Comprueba e inténtalo otra vez.".into());
@@ -215,8 +222,9 @@ fn android_main(app: slint::android::AndroidApp) {
     // after Android has entered Slint's event loop.
     let weak = window.as_weak();
     let key_for_loader = contacts_key.clone();
+    let url_for_loader = contacts_url.clone();
     let _ = slint::Timer::single_shot(Duration::from_millis(700), move || {
-        start_remote_config_load(weak, key_for_loader);
+        start_remote_config_load(weak, key_for_loader, url_for_loader);
     });
 
     if let Err(error) = window.run() {
