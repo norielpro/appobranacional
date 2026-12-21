@@ -1,5 +1,7 @@
 const CONFIG_URL = "https://raw.githubusercontent.com/norielpro/appobranacional/main/data/biblia_abierta_cuba_datos_demo.json";
-const CONFIG_CACHE = "bac_config_v1";
+const CONFIG_CACHE = "bac_config_v2";
+const PROMISE_LAUNCH_KEY = "bac_promise_launch_count_v1";
+let promiseLaunchCount = 0;
 const CONTACT_CACHE = "bac_contacts_v1";
 const FAVORITES_CACHE = "bac_contact_favorites_v1";
 let contactSearch = "", favoritesOnly = false;
@@ -23,13 +25,22 @@ function events() { return config && config.actividades && Array.isArray(config.
 function programs() { return config && config.programas_eventos && Array.isArray(config.programas_eventos.programas) ? config.programas_eventos.programas : []; }
 
 function applyPromise() {
-  const list=config && config.inicio && config.inicio.promesas_diarias ? config.inicio.promesas_diarias.filter(p=>p.activo!==false) : [];
+  const list=config && config.inicio && Array.isArray(config.inicio.promesas_diarias) ? config.inicio.promesas_diarias.filter(p=>p.activo!==false) : [];
   if(!list.length) return;
-  const start=new Date(new Date().getFullYear(),0,0);
-  const day=Math.floor((new Date()-start)/86400000);
-  const promise=list[day%list.length];
+  // El índice se incrementa una sola vez al arrancar la APK; los renderizados
+  // posteriores (por ejemplo, al terminar el fetch) conservan la misma promesa.
+  const promise=list[promiseLaunchCount%list.length];
   $("#promise-text").textContent=promise.texto||"Una palabra de esperanza.";
   $("#promise-reference").textContent=promise.referencia||"";
+}
+function advancePromiseForLaunch() {
+  try {
+    const previous=Number.parseInt(localStorage.getItem(PROMISE_LAUNCH_KEY)||"0",10);
+    promiseLaunchCount=(Number.isFinite(previous)&&previous>=0?previous:0)+1;
+    localStorage.setItem(PROMISE_LAUNCH_KEY,String(promiseLaunchCount));
+  } catch {
+    promiseLaunchCount=Date.now();
+  }
 }
 function render(page=currentPage) {
   currentPage=page;
@@ -195,7 +206,10 @@ document.addEventListener("click",event=>{
   const save=event.target.closest("[data-save-contact]"); if(save){const person=contacts[Number(save.dataset.saveContact)]; if(person) void saveContactToPhone(person);return;}
   const close=event.target.closest("[data-close-contact]"); if(close){ $("#contact-modal")?.remove(); return; } const contact=event.target.closest("[data-contact-index]"); if(contact){ openContactModal(Number(contact.dataset.contactIndex)); return; } const button=event.target.closest("[data-go]"); if(button) render(Number(button.dataset.go)); });
 document.addEventListener("keydown",event=>{ if(event.key==="Escape") $("#contact-modal")?.remove(); });
-// Primero se muestra Inicio con los datos guardados; la única descarga ocurre en segundo plano.
+// Ignora la caché antigua de configuración (que podía contener actividades ya eliminadas).
+// La caché v2 solo se crea después de descargar el JSON central actualizado.
+advancePromiseForLaunch();
+// Primero se muestra Inicio; el JSON central se descarga en segundo plano.
 readCachedConfig();
 render(0);
 void loadConfigOnce();
