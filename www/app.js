@@ -12,6 +12,8 @@ let contactFavorites = new Set();
 try { contactFavorites = new Set(JSON.parse(localStorage.getItem(FAVORITES_CACHE)||"[]")); } catch {}
 const NO_DATA = "No tiene esos datos";
 let config = null, currentPage = 0, contacts = [], contactsUnlocked = false, syncMessage = "Preparando información…";
+const CONTACT_UNLOCK_CACHE = "bac_contacts_unlocked_v1";
+try { contactsUnlocked = localStorage.getItem(CONTACT_UNLOCK_CACHE) === "true"; } catch {}
 
 const $ = (s, root=document) => root.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -52,7 +54,10 @@ function render(page=currentPage) {
   $("#content").innerHTML='<section class="page space-y-4">'+views[page]()+'</section>';
   if(page===0) applyPromise();
   $("#content").scrollTo({top:0,behavior:"smooth"});
-  if(page===1) bindContacts();
+  if(page===1) {
+    bindContacts();
+    if(contactsUnlocked && !contacts.length && !$("#contacts-form")) void loadContacts();
+  }
 }
 function homeView() {
   return '<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Iglesias de la Biblia Abierta</p><h1 class="mt-1 text-3xl font-extrabold tracking-tight">Bienvenido</h1><p class="mt-1 text-sm text-slate-500">Unidos en la Palabra y en la misión.</p></div>'+
@@ -72,7 +77,7 @@ function bindContacts() {
     const entered=$("#contacts-key").value, expected=config && config.acceso && config.acceso.clave_contactos, msg=$("#contacts-message");
     if(!expected) { msg.textContent="No se pudo cargar la clave. Comprueba tu conexión e inténtalo de nuevo."; return; }
     if(entered!==expected) { msg.textContent="La contraseña no es correcta."; $("#contacts-key").value=""; return; }
-    msg.textContent="Acceso autorizado. Cargando contactos…"; $("#contacts-key").value=""; contactsUnlocked=true; render(1); await loadContacts();
+    msg.textContent="Acceso autorizado. Cargando contactos…"; $("#contacts-key").value=""; contactsUnlocked=true; try { localStorage.setItem(CONTACT_UNLOCK_CACHE,"true"); } catch {} render(1);
   });
 }
 function findList(value,depth=0) {
