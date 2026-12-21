@@ -118,7 +118,7 @@ fn android_main(app: slint::android::AndroidApp) {
         if let Some(ui) = weak_for_callback.upgrade() {
             match expected {
                 None => ui.set_contacts_message("Todavía se están cargando los datos. Inténtalo de nuevo.".into()),
-                Some(expected_key) if !expected_key.is_empty() && entered.as_str() == expected_key => {
+                Some(expected_key) if !expected_key.is_empty() && entered.as_str() == expected_key.as_str() => {
                     ui.set_contacts_unlocked(true);
                     ui.set_contacts_message("Clave correcta.".into());
                     ui.set_contacts_password("".into());
