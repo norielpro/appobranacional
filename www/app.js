@@ -202,7 +202,7 @@ async function scheduleEventReminder(event) {
     if(reminder<=new Date()) { alert("La fecha de recordatorio ya pasó. No se programó una notificación."); return; }
     const id=200000+(Array.from(String(event.id||event.titulo||"evento")).reduce((a,ch)=>(a*31+ch.charCodeAt(0))%700000,7));
     try { await LocalNotifications.cancel({notifications:[{id}]}); } catch {}
-    await LocalNotifications.schedule({notifications:[{id,title:"Próxima actividad: "+(event.titulo||"Biblia Abierta Cuba"),body:"Mañana: "+dateLabel(event.fecha_inicio)+". "+(event.hora_inicio||"Hora por confirmar"),schedule:{at:reminder},smallIcon:"ic_stat_icon_config_sample"}]});
+    await LocalNotifications.schedule({notifications:[{id,title:"Próxima actividad: "+(event.titulo||"Biblia Abierta Cuba"),body:"Mañana: "+dateLabel(event.fecha_inicio)+". "+(event.hora_inicio||"Hora por confirmar"),schedule:{at:reminder}}]});
     alert("Recordatorio activado para el día anterior a la actividad.");
   } catch(error) { console.error(error); alert("No se pudo programar el recordatorio. Comprueba los permisos de notificación."); }
 }
@@ -216,12 +216,13 @@ async function scheduleEventReminder(event) {
   return html;
 }
 function programView() {
-  const p=programs().find(item=>item.fecha===today());
-  let html='<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Agenda del encuentro</p><h1 class="mt-1 text-3xl font-extrabold">Programa</h1><p class="mt-1 text-sm text-slate-500">Programa correspondiente a la fecha de hoy.</p></div>';
-  if(!p) return html+emptyState("No hay un programa publicado para hoy.");
-  html+='<div class="card p-4"><h2 class="text-lg font-extrabold">'+esc(p.nombre_evento||"Programa del evento")+'</h2><p class="mt-1 text-xs text-slate-500">'+esc(p.lugar||"Lugar por confirmar")+'</p><button type="button" data-pdf-program="'+esc(p.id||"")+'" class="contact-action mt-3 w-full">Descargar programa en PDF</button><button type="button" data-share-program="'+esc(p.id||"")+'" class="contact-action mt-2 w-full">Compartir programa</button><div class="mt-4 space-y-0">';
-  (p.sesiones||[]).forEach(s=>{ html+='<div class="flex gap-3 border-t border-slate-100 py-3"><span class="w-14 shrink-0 text-xs font-extrabold text-teal">'+esc(s.hora_inicio||"--:--")+'</span><div><p class="text-sm font-bold">'+esc(s.titulo||"Actividad")+'</p><p class="mt-1 text-xs text-slate-500">'+esc(s.participante||"Participante por confirmar")+'</p></div></div>'; });
-  return html+'</div></div>';
+  const list=programs();
+  let html='<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Agenda de encuentros</p><h1 class="mt-1 text-3xl font-extrabold">Programa</h1><p class="mt-1 text-sm text-slate-500">Consulta, comparte o descarga los programas publicados.</p></div>';
+  if(!list.length) return html+emptyState("No hay programas publicados.");
+  list.forEach(p=>{
+    html+='<article class="card p-4"><h2 class="text-lg font-extrabold">'+esc(p.nombre_evento||"Programa del evento")+'</h2><p class="mt-1 text-xs text-slate-500">'+esc(dateLabel(p.fecha))+' · '+esc(p.lugar||"Lugar por confirmar")+'</p><div class="mt-4 space-y-0">'+(p.sesiones||[]).map(s=>'<div class="flex gap-3 border-t border-slate-100 py-3"><span class="w-14 shrink-0 text-xs font-extrabold text-teal">'+esc(s.hora_inicio||"--:--")+'</span><div><p class="text-sm font-bold">'+esc(s.titulo||"Actividad")+'</p><p class="mt-1 text-xs text-slate-500">'+esc(s.participante||"Participante por confirmar")+'</p></div></div>').join("")+'</div><div class="mt-4 grid grid-cols-2 gap-2"><button type="button" data-pdf-program="'+esc(p.id||"")+'" class="contact-action">Descargar PDF</button><button type="button" data-share-program="'+esc(p.id||"")+'" class="contact-action">Compartir</button></div></article>';
+  });
+  return html;
 }
 function othersView() {
   return '<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Nuestra identidad</p><h1 class="mt-1 text-3xl font-extrabold">Otros</h1><p class="mt-1 text-sm text-slate-500">Historia y canales oficiales de comunicación.</p></div><div class="card p-5"><p class="text-[10px] font-extrabold tracking-[.18em] text-teal">BIBLIA ABIERTA CUBA</p><h2 class="mt-2 text-lg font-extrabold">Nuestra historia</h2><p class="mt-2 text-sm leading-relaxed text-slate-500">Conoce la historia de la obra y su labor en Cuba.</p><a class="mt-4 inline-flex items-center rounded-xl bg-teal px-4 py-3 text-sm font-bold text-white" href="https://ibacuba.org/about" target="_blank" rel="noopener">Leer nuestra historia ↗</a></div><div class="card p-5"><h2 class="font-extrabold">Redes sociales oficiales</h2><p class="mt-1 text-sm text-slate-500">Síguenos y mantente conectado con la obra.</p><div class="mt-4 grid grid-cols-2 gap-3"><a class="contact-action text-center" href="https://www.facebook.com/ibacuba" target="_blank" rel="noopener">Facebook</a><a class="contact-action text-center" href="https://t.me/IBACuba" target="_blank" rel="noopener">Telegram</a><a class="contact-action text-center" href="https://www.youtube.com/@ibacuba" target="_blank" rel="noopener">YouTube</a><a class="contact-action text-center" href="mailto:dmoreno051973@gmail.com">E-mail</a></div><p class="mt-3 text-[11px] text-slate-400">Enlaces publicados en la página oficial de Contacto de ibacuba.org.</p></div>';
