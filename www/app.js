@@ -2,7 +2,7 @@ const CONFIG_URL = "https://raw.githubusercontent.com/norielpro/appobranacional/
 const CONFIG_CACHE = "bac_config_v1";
 const CONTACT_CACHE = "bac_contacts_v1";
 const NO_DATA = "No tiene esos datos";
-let config = null, currentPage = 0, contacts = [], syncMessage = "Preparando información…";
+let config = null, currentPage = 0, contacts = [], contactsUnlocked = false, syncMessage = "Preparando información…";
 
 const $ = (s, root=document) => root.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -43,8 +43,9 @@ function homeView() {
   '<div class="card p-4"><p class="text-[10px] font-extrabold tracking-[.18em] text-teal">EN COMUNIDAD</p><h2 class="mt-2 text-lg font-bold">Creciendo juntos</h2><p class="mt-1 text-sm leading-relaxed text-slate-500">Conoce las actividades, los encuentros y la labor de las Iglesias de la Biblia Abierta en Cuba.</p><p id="sync-status" class="mt-3 text-[11px] text-slate-400">'+esc(syncMessage)+'</p></div>';
 }
 function contactsView() {
-  return '<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Directorio nacional</p><h1 class="mt-1 text-3xl font-extrabold">Contactos</h1><p class="mt-1 text-sm text-slate-500">Directorio de la familia de Biblia Abierta en Cuba.</p></div>'+
-  '<div id="contacts-panel" class="card p-5"><div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#fff3df] text-2xl text-[#a97527]">♙</div><h2 class="mt-3 text-center text-lg font-extrabold">Directorio protegido</h2><p class="mt-1 text-center text-sm text-slate-500">Introduce la clave de acceso para consultar los contactos.</p><form id="contacts-form" class="mt-4 space-y-3"><input id="contacts-key" class="field" type="password" autocomplete="off" placeholder="Contraseña de acceso" required><button class="btn-primary w-full" type="submit">Desbloquear directorio</button></form><p id="contacts-message" role="status" class="mt-3 text-center text-xs text-slate-500">La configuración se carga al iniciar.</p></div><div id="contacts-results" class="space-y-3"></div>';
+  const intro='<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Directorio nacional</p><h1 class="mt-1 text-3xl font-extrabold">Contactos</h1><p class="mt-1 text-sm text-slate-500">Directorio de la familia de Biblia Abierta en Cuba.</p></div>';
+  if(contactsUnlocked) return intro+'<div id="contacts-results" class="space-y-2">'+(contacts.length?contactListMarkup(false):emptyState("Cargando directorio…"))+'</div>';
+  return intro+'<div id="contacts-panel" class="card p-5"><div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#fff3df] text-2xl text-[#a97527]">♙</div><h2 class="mt-3 text-center text-lg font-extrabold">Directorio protegido</h2><p class="mt-1 text-center text-sm text-slate-500">Introduce la clave de acceso para consultar los contactos.</p><form id="contacts-form" class="mt-4 space-y-3"><input id="contacts-key" class="field" type="password" autocomplete="off" placeholder="Contraseña de acceso" required><button class="btn-primary w-full" type="submit">Desbloquear directorio</button></form><p id="contacts-message" role="status" class="mt-3 text-center text-xs text-slate-500">La configuración se carga al iniciar.</p></div><div id="contacts-results" class="space-y-3"></div>';
 }
 function bindContacts() {
   const form=$("#contacts-form"); if(!form) return;
@@ -53,7 +54,7 @@ function bindContacts() {
     const entered=$("#contacts-key").value, expected=config && config.acceso && config.acceso.clave_contactos, msg=$("#contacts-message");
     if(!expected) { msg.textContent="No se pudo cargar la clave. Comprueba tu conexión e inténtalo de nuevo."; return; }
     if(entered!==expected) { msg.textContent="La contraseña no es correcta."; $("#contacts-key").value=""; return; }
-    msg.textContent="Acceso autorizado. Cargando contactos…"; $("#contacts-key").value=""; await loadContacts();
+    msg.textContent="Acceso autorizado. Cargando contactos…"; $("#contacts-key").value=""; contactsUnlocked=true; render(1); await loadContacts();
   });
 }
 function findList(value,depth=0) {
@@ -78,23 +79,46 @@ async function loadContacts() {
     target.innerHTML=emptyState("No fue posible cargar el directorio. "+error.message+" No se mostrarán contactos de demostración.");
   }
 }
+function contactName(person) {
+  const first=field(person,"nombre","name"), last=field(person,"apellidos","apellido","surname");
+  return [first,last].filter(v=>v!==NO_DATA).join(" ")||"Nombre no disponible";
+}
+function contactListMarkup(offline) {
+  let html='<p class="px-1 pb-1 text-xs font-semibold text-slate-500">'+contacts.length+' contactos · '+(offline?"copia guardada":"directorio actualizado")+'</p>';
+  contacts.forEach((person,index)=>{
+    html+='<button type="button" data-contact-index="'+index+'" class="card flex w-full items-center justify-between gap-3 p-4 text-left transition active:scale-[.99]"><span class="min-w-0"><span class="block truncate text-sm font-extrabold text-ink">'+esc(contactName(person))+'</span><span class="mt-1 block truncate text-[11px] font-semibold uppercase tracking-wider text-teal">'+esc(field(person,"credencial"))+'</span></span><span class="shrink-0 text-lg text-teal">›</span></button>';
+  });
+  return html;
+}
 function showContacts(offline) {
   const target=$("#contacts-results"); if(!target) return;
-  let html='<p class="px-1 text-xs font-semibold text-slate-500">'+contacts.length+' contactos · '+(offline?"copia guardada":"directorio actualizado")+'</p>';
-  contacts.forEach(person=>{
-    const first=field(person,"nombre","name"), last=field(person,"apellidos","apellido","surname");
-    const name=[first,last].filter(v=>v!==NO_DATA).join(" ")||"Nombre no disponible";
-    const mobile=field(person,"movil","telefono","celular","phone"), email=field(person,"correo","email");
-    const rows=[["Distrito","distrito"],["Iglesia","iglesia"],["Dirección","direccion"],["Ciudad","ciudad"],["Provincia","provincia"],["Presbiterios","presbiterios"]];
-    html+='<article class="card overflow-hidden p-4"><h3 class="text-base font-extrabold text-ink">'+esc(name)+'</h3><p class="mt-1 text-xs font-semibold uppercase tracking-wider text-teal">'+esc(field(person,"credencial"))+'</p><div class="mt-3 grid grid-cols-2 gap-x-3 gap-y-2">';
-    rows.forEach(row=>{ html+='<div><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">'+row[0]+'</p><p class="mt-0.5 break-words text-xs text-slate-600">'+esc(field(person,row[1]))+'</p></div>'; });
-    html+='<div><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Móvil</p><p class="mt-0.5 break-words text-xs text-slate-600">'+esc(mobile)+'</p></div><div><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Correo</p><p class="mt-0.5 break-words text-xs text-slate-600">'+esc(email)+'</p></div></div><div class="mt-4 flex flex-wrap gap-2">';
-    if(mobile!==NO_DATA) html+='<a class="contact-action" href="tel:'+encodeURIComponent(mobile)+'">Llamar</a><a class="contact-action" href="sms:'+encodeURIComponent(mobile)+'">SMS</a>';
-    if(email!==NO_DATA) html+='<a class="contact-action" href="mailto:'+encodeURIComponent(email)+'">Correo</a>';
-    html+='</div></article>';
-  });
-  target.innerHTML=html;
+  target.innerHTML=contactListMarkup(offline);
 }
+function openContactModal(index) {
+  const person=contacts[index]; if(!person) return;
+  const mobile=field(person,"movil","telefono","celular","phone");
+  const email=field(person,"correo","email");
+  const preferred=[["Credencial","credencial"],["Distrito","distrito"],["Iglesia","iglesia"],["Dirección","direccion"],["Ciudad","ciudad"],["Provincia","provincia"],["Presbiterios","presbiterios"],["Móvil","movil","telefono","celular","phone"],["Correo","correo","email"]];
+  const used=new Set(); let rows="";
+  preferred.forEach(([label,...keys])=>{
+    rows+='<div class="border-b border-slate-100 py-2"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">'+esc(label)+'</p><p class="mt-1 break-words text-sm text-slate-700">'+esc(field(person,...keys))+'</p></div>';
+    keys.forEach(k=>used.add(k));
+  });
+  Object.entries(person).forEach(([key,value])=>{
+    if(used.has(key)||!valid(value)||typeof value==="object") return;
+    rows+='<div class="border-b border-slate-100 py-2"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">'+esc(key.replace(/[_-]/g," "))+'</p><p class="mt-1 break-words text-sm text-slate-700">'+esc(value)+'</p></div>';
+  });
+  let actions="";
+  if(mobile!==NO_DATA) actions+='<a class="contact-action flex-1 text-center" href="tel:'+encodeURIComponent(mobile)+'">Llamar</a><a class="contact-action flex-1 text-center" href="sms:'+encodeURIComponent(mobile)+'">SMS</a>';
+  if(email!==NO_DATA) actions+='<a class="contact-action flex-1 text-center" href="mailto:'+encodeURIComponent(email)+'">Email</a>';
+  const overlay=document.createElement("div");
+  overlay.id="contact-modal";
+  overlay.className="fixed inset-0 z-[200] flex items-end justify-center bg-slate-950/55 p-3 sm:items-center";
+  overlay.innerHTML='<div class="max-h-[88dvh] w-full max-w-lg overflow-hidden rounded-[24px] bg-white shadow-2xl"><div class="flex items-start justify-between gap-3 border-b border-slate-100 p-5"><div class="min-w-0"><h2 class="text-xl font-extrabold text-ink">'+esc(contactName(person))+'</h2><p class="mt-1 text-xs font-bold uppercase tracking-wider text-teal">'+esc(field(person,"credencial"))+'</p></div><button type="button" data-close-contact class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xl text-slate-600" aria-label="Cerrar">×</button></div><div class="max-h-[58dvh] overflow-y-auto px-5">'+rows+'</div>'+(actions?'<div class="flex gap-2 border-t border-slate-100 p-4">'+actions+'</div>':'')+'</div>';
+  overlay.addEventListener("click",e=>{if(e.target===overlay) overlay.remove();});
+  document.body.appendChild(overlay);
+}
+
 function activitiesView() {
   let html='<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Vida de la comunidad</p><h1 class="mt-1 text-3xl font-extrabold">Actividades</h1><p class="mt-1 text-sm text-slate-500">Próximos encuentros y celebraciones.</p></div>';
   const list=events(); if(!list.length) return html+emptyState("No hay actividades publicadas.");
@@ -138,7 +162,8 @@ function loadConfigOnce() {
   })();
   return configFetchPromise;
 }
-document.addEventListener("click",event=>{ const button=event.target.closest("[data-go]"); if(button) render(Number(button.dataset.go)); });
+document.addEventListener("click",event=>{ const close=event.target.closest("[data-close-contact]"); if(close){ $("#contact-modal")?.remove(); return; } const contact=event.target.closest("[data-contact-index]"); if(contact){ openContactModal(Number(contact.dataset.contactIndex)); return; } const button=event.target.closest("[data-go]"); if(button) render(Number(button.dataset.go)); });
+document.addEventListener("keydown",event=>{ if(event.key==="Escape") $("#contact-modal")?.remove(); });
 // Primero se muestra Inicio con los datos guardados; la única descarga ocurre en segundo plano.
 readCachedConfig();
 render(0);
