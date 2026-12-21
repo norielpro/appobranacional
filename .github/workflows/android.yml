@@ -59,13 +59,13 @@ jobs:
         with:
           key: android-arm64
 
-      - name: Build release APK
-        run: cargo apk2 build --target aarch64-linux-android --lib --release
+      - name: Build debug APK
+        run: cargo apk2 build --target aarch64-linux-android --lib
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: appobranacional-android-arm64
-          path: target/release/apk/*.apk
+          name: appobranacional-android-arm64-debug
+          path: target/debug/apk/*.apk
           if-no-files-found: error
           retention-days: 30
