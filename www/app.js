@@ -106,6 +106,20 @@ function showContacts(offline) {
   const target=$("#contacts-results"); if(!target) return;
   target.innerHTML=contactListMarkup(offline);
 }
+
+async function saveContactToPhone(person) {
+  const phone=field(person,"movil","telefono","celular","phone"), email=field(person,"correo","email");
+  const first=field(person,"nombre","name"), last=field(person,"apellidos","apellido","surname");
+  const lines=["BEGIN:VCARD","VERSION:3.0","FN:"+contactName(person),"N:"+(last===NO_DATA?"":last)+";"+(first===NO_DATA?"":first)+";;;"];
+  if(phone!==NO_DATA) lines.push("TEL;TYPE=CELL:"+phone);
+  if(email!==NO_DATA) lines.push("EMAIL;TYPE=INTERNET:"+email);
+  const church=field(person,"iglesia"); if(church!==NO_DATA) lines.push("ORG:"+church);
+  lines.push("NOTE:Credencial "+field(person,"credencial")+" | Distrito "+field(person,"distrito"),"END:VCARD");
+  const file=new File([lines.join("\r\n")],"contacto-biblia-abierta.vcf",{type:"text/vcard"});
+  try { if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file],title:"Guardar contacto"}); return; } } catch(error) { if(error.name==="AbortError") return; }
+  const url=URL.createObjectURL(file), link=document.createElement("a"); link.href=url; link.download="contacto-biblia-abierta.vcf"; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+
 function openContactModal(index) {
   const person=contacts[index]; if(!person) return;
   const mobile=field(person,"movil","telefono","celular","phone");
@@ -126,7 +140,7 @@ function openContactModal(index) {
   const overlay=document.createElement("div");
   overlay.id="contact-modal";
   overlay.className="fixed inset-0 z-[200] flex items-end justify-center bg-slate-950/55 p-3 sm:items-center";
-  overlay.innerHTML='<div class="max-h-[88dvh] w-full max-w-lg overflow-hidden rounded-[24px] bg-white shadow-2xl"><div class="flex items-start justify-between gap-3 border-b border-slate-100 p-5"><div class="min-w-0"><h2 class="text-xl font-extrabold text-ink">'+esc(contactName(person))+'</h2><p class="mt-1 text-xs font-bold uppercase tracking-wider text-teal">'+esc(field(person,"credencial"))+'</p></div><button type="button" data-close-contact class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xl text-slate-600" aria-label="Cerrar">×</button></div><div class="max-h-[58dvh] overflow-y-auto px-5">'+rows+'</div>'+(actions?'<div class="flex gap-2 border-t border-slate-100 p-4">'+actions+'</div>':'')+'</div>';
+  overlay.innerHTML='<div class="max-h-[88dvh] w-full max-w-lg overflow-hidden rounded-[24px] bg-white shadow-2xl"><div class="flex items-start justify-between gap-3 border-b border-slate-100 p-5"><div class="min-w-0"><h2 class="text-xl font-extrabold text-ink">'+esc(contactName(person))+'</h2><p class="mt-1 text-xs font-bold uppercase tracking-wider text-teal">'+esc(field(person,"credencial"))+'</p></div><button type="button" data-close-contact class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xl text-slate-600" aria-label="Cerrar">×</button></div><div class="max-h-[58dvh] overflow-y-auto px-5">'+rows+'</div>'+'<div class="border-t border-slate-100 p-4"><button type="button" data-save-contact="'+index+'" class="contact-action w-full">＋ Guardar en el teléfono</button>'+(actions?'<div class="mt-2 flex gap-2">'+actions+'</div>':'')+'</div></div>';
   overlay.addEventListener("click",e=>{if(e.target===overlay) overlay.remove();});
   document.body.appendChild(overlay);
 }
@@ -174,7 +188,12 @@ function loadConfigOnce() {
   })();
   return configFetchPromise;
 }
-document.addEventListener("click",event=>{ const close=event.target.closest("[data-close-contact]"); if(close){ $("#contact-modal")?.remove(); return; } const contact=event.target.closest("[data-contact-index]"); if(contact){ openContactModal(Number(contact.dataset.contactIndex)); return; } const button=event.target.closest("[data-go]"); if(button) render(Number(button.dataset.go)); });
+document.addEventListener("input",event=>{ if(event.target.id==="contact-search"){ contactSearch=event.target.value; refreshContactList(); const input=$("#contact-search"); if(input){input.focus();input.setSelectionRange(contactSearch.length,contactSearch.length);} } });
+document.addEventListener("click",event=>{
+  const favorite=event.target.closest("[data-favorite-index]"); if(favorite){toggleFavorite(Number(favorite.dataset.favoriteIndex));return;}
+  const filter=event.target.closest("[data-contact-filter]"); if(filter){favoritesOnly=filter.dataset.contactFilter==="favorites";render(1);return;}
+  const save=event.target.closest("[data-save-contact]"); if(save){const person=contacts[Number(save.dataset.saveContact)]; if(person) void saveContactToPhone(person);return;}
+  const close=event.target.closest("[data-close-contact]"); if(close){ $("#contact-modal")?.remove(); return; } const contact=event.target.closest("[data-contact-index]"); if(contact){ openContactModal(Number(contact.dataset.contactIndex)); return; } const button=event.target.closest("[data-go]"); if(button) render(Number(button.dataset.go)); });
 document.addEventListener("keydown",event=>{ if(event.key==="Escape") $("#contact-modal")?.remove(); });
 // Primero se muestra Inicio con los datos guardados; la única descarga ocurre en segundo plano.
 readCachedConfig();
