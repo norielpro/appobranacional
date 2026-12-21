@@ -50,3 +50,6 @@ intent_filter = [{ actions = ["android.intent.action.MAIN"], categories = ["andr
 [[package.metadata.android.application.activity.meta_data]]
 name = "android.app.lib_name"
 value = "appobranacional"
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.INTERNET"
