@@ -22,6 +22,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 slint-build = "1.19"
 
 [package.metadata.android]
+# Launcher icon resources are stored in android_res/.
 package = "com.norielpro.appobranacional"
 apk_name = "appobranacional"
 res = "android_res"
