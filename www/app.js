@@ -37,8 +37,6 @@ function render(page=currentPage) {
   if(page===1) bindContacts();
 }
 function homeView() {
-  const list=config && config.inicio && config.inicio.promesas_diarias ? config.inicio.promesas_diarias.filter(p=>p.activo!==false) : [];
-  if(list.length) { const start=new Date(new Date().getFullYear(),0,0); const day=Math.floor((new Date()-start)/86400000); const p=list[day%list.length]; $("#promise-text").textContent=p.texto||"Una palabra de esperanza."; $("#promise-reference").textContent=p.referencia||""; }
   return '<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Iglesias de la Biblia Abierta</p><h1 class="mt-1 text-3xl font-extrabold tracking-tight">Bienvenido</h1><p class="mt-1 text-sm text-slate-500">Unidos en la Palabra y en la misión.</p></div>'+
   '<div class="hero relative overflow-hidden rounded-[26px] p-6 text-white shadow-soft"><div class="absolute -right-10 -top-12 h-44 w-44 rounded-full border-[22px] border-white/5"></div><div class="relative"><p class="text-[10px] font-extrabold tracking-[.22em] text-[#f3cf82]">PROMESA DE HOY</p><p id="promise-text" class="mt-5 text-[21px] font-semibold leading-relaxed">Porque de tal manera amó Dios al mundo.</p><p id="promise-reference" class="mt-5 text-xs font-extrabold tracking-widest text-[#f3cf82]">JUAN 3:16</p><p class="mt-2 text-xs text-white/65">Una palabra de esperanza para comenzar el día.</p></div></div>'+
   '<div class="grid grid-cols-2 gap-3"><button data-go="2" class="card p-4 text-left"><span class="text-2xl text-teal">▦</span><span class="mt-2 block text-sm font-bold">Actividades</span><span class="mt-1 block text-xs text-slate-500">Próximos encuentros</span></button><button data-go="4" class="card p-4 text-left"><span class="text-2xl text-teal">✧</span><span class="mt-2 block text-sm font-bold">Nuestra historia</span><span class="mt-1 block text-xs text-slate-500">Conoce nuestra obra</span></button></div>'+
@@ -117,27 +115,31 @@ function programView() {
 function historyView() {
   return '<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Nuestra identidad</p><h1 class="mt-1 text-3xl font-extrabold">Nuestra historia</h1><p class="mt-1 text-sm text-slate-500">Una obra de fe, servicio y proclamación del Evangelio en Cuba.</p></div><div class="hero rounded-[24px] p-5 text-white"><p class="text-[10px] font-extrabold tracking-[.2em] text-[#f3cf82]">BIBLIA ABIERTA EN CUBA</p><h2 class="mt-3 text-2xl font-extrabold">Una historia de fe y servicio</h2><p class="mt-3 text-sm leading-relaxed text-white/80">La historia de esta obra forma parte de la labor de las Iglesias de la Biblia Abierta y de generaciones de creyentes, pastores y misioneros que han servido en el país.</p></div><div class="card p-5"><h2 class="font-extrabold">Conoce nuestra historia</h2><p class="mt-2 text-sm leading-relaxed text-slate-500">Consulta la información oficial publicada por Biblia Abierta Cuba.</p><a class="mt-4 inline-flex items-center rounded-xl bg-teal px-4 py-3 text-sm font-bold text-white" href="https://ibacuba.org/about" target="_blank" rel="noopener">Visitar sitio oficial ↗</a></div>';
 }
-async function loadConfig() {
-  try {
-    const response=await fetch(CONFIG_URL,{cache:"no-store"}); if(!response.ok) throw new Error("HTTP "+response.status);
-    config=await response.json(); try { localStorage.setItem(CONFIG_CACHE,JSON.stringify(config)); } catch {}
-    setStatus("Información actualizada desde Internet.");
-  } catch(error) {
-    try { config=JSON.parse(localStorage.getItem(CONFIG_CACHE)||"null"); } catch {}
-    setStatus(config?"Sin conexión: usando la última información guardada.":"Sin conexión: se muestra la información básica.");
-  }
-  render(currentPage);
-  if(currentPage===0) {
-    const promises=config && config.inicio && config.inicio.promesas_diarias ? config.inicio.promesas_diarias.filter(p=>p.activo!==false) : [];
-    if(promises.length) {
-      const start=new Date(new Date().getFullYear(),0,0);
-      const day=Math.floor((new Date()-start)/86400000);
-      const promise=promises[day%promises.length];
-      $("#promise-text").textContent=promise.texto||"Una palabra de esperanza.";
-      $("#promise-reference").textContent=promise.referencia||"";
+let configFetchPromise = null;
+function readCachedConfig() {
+  try { const cached=JSON.parse(localStorage.getItem(CONFIG_CACHE)||"null"); if(cached && typeof cached==="object") config=cached; } catch {}
+}
+function loadConfigOnce() {
+  if(configFetchPromise) return configFetchPromise;
+  configFetchPromise=(async()=>{
+    try {
+      const response=await fetch(CONFIG_URL,{cache:"no-store"});
+      if(!response.ok) throw new Error("HTTP "+response.status);
+      const fresh=await response.json();
+      if(!fresh || typeof fresh!=="object") throw new Error("JSON inválido");
+      config=fresh;
+      try { localStorage.setItem(CONFIG_CACHE,JSON.stringify(config)); } catch {}
+      setStatus("Información actualizada desde Internet.");
+    } catch(error) {
+      setStatus(config?"Sin conexión: usando la última información guardada.":"No se pudo descargar la información; se muestra el contenido básico.");
     }
-  }
+    // Actualiza únicamente la sección que el usuario está viendo; nunca cambia a Actividades.
+    render(currentPage);
+  })();
+  return configFetchPromise;
 }
 document.addEventListener("click",event=>{ const button=event.target.closest("[data-go]"); if(button) render(Number(button.dataset.go)); });
+// Primero se muestra Inicio con los datos guardados; la única descarga ocurre en segundo plano.
+readCachedConfig();
 render(0);
-loadConfig();
+void loadConfigOnce();
