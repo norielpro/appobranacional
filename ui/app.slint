@@ -1,4 +1,4 @@
-import { Button } from "std-widgets.slint";
+import { Button, LineEdit } from "std-widgets.slint";
 
 component NavButton inherits Rectangle {
     in property <string> caption;
@@ -32,6 +32,10 @@ export component MainWindow inherits Window {
     in-out property <string> activity-summary: "Las actividades aparecerán aquí cuando se descarguen los datos.";
     in-out property <string> program-summary: "No hay un programa publicado para hoy.";
     in-out property <string> sync-status: "Conectando con el servidor...";
+    in-out property <string> contacts-password: "";
+    in-out property <bool> contacts-unlocked: false;
+    in-out property <string> contacts-message: "Introduce la clave para acceder al directorio.";
+    callback verify-contacts(string);
 
 
     VerticalLayout {
@@ -138,10 +142,34 @@ export component MainWindow inherits Window {
                         VerticalLayout {
                             alignment: center;
                             spacing: 12px;
-                            Text { text: "▣"; color: #d69b35; font-size: 38px; horizontal-alignment: center; }
-                            Text { text: "Directorio protegido"; color: #153746; font-size: 19px; font-weight: 800; horizontal-alignment: center; }
-                            Text { text: "Los contactos permanecerán ocultos hasta que esté conectado el servicio de autenticación seguro. No introduzcas aquí tu contraseña todavía."; color: #708087; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
-                            Text { text: "Acceso seguro pendiente de configuración del servidor."; color: #b07824; font-size: 11px; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
+                            padding: 18px;
+                            if !root.contacts-unlocked : VerticalLayout {
+                                alignment: center;
+                                spacing: 12px;
+                                Text { text: "▣"; color: #d69b35; font-size: 38px; horizontal-alignment: center; }
+                                Text { text: "Directorio protegido"; color: #153746; font-size: 19px; font-weight: 800; horizontal-alignment: center; }
+                                Text { text: "Introduce la clave de acceso para continuar."; color: #708087; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                LineEdit {
+                                    text <=> root.contacts-password;
+                                    placeholder-text: "Contraseña";
+                                    input-type: password;
+                                    width: 100%;
+                                    accepted(value) => { root.verify-contacts(value); }
+                                }
+                                Button {
+                                    text: "Entrar";
+                                    enabled: root.contacts-password != "";
+                                    clicked => { root.verify-contacts(root.contacts-password); }
+                                }
+                                Text { text: root.contacts-message; color: #b07824; font-size: 11px; horizontal-alignment: center; wrap: word-wrap; }
+                            }
+                            if root.contacts-unlocked : VerticalLayout {
+                                alignment: center;
+                                spacing: 10px;
+                                Text { text: "✓"; color: #25804b; font-size: 38px; horizontal-alignment: center; }
+                                Text { text: "Acceso autorizado"; color: #153746; font-size: 19px; font-weight: 800; horizontal-alignment: center; }
+                                Text { text: "La clave ha sido aceptada. La conexión y visualización del directorio real todavía están pendientes."; color: #708087; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                            }
                         }
                     }
                 }
