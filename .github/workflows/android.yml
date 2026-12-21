@@ -18,6 +18,9 @@ jobs:
       CARGO_TERM_COLOR: always
       CARGO_INCREMENTAL: 0
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      # NDK 27 is older than Slint's prebuilt Skia runtime requirement (NDK r30).
+      # Build Skia from source to avoid startup crashes caused by missing NDK symbols.
+      FORCE_SKIA_BUILD: "1"
 
     steps:
       - name: Checkout repository
