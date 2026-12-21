@@ -1,5 +1,25 @@
 import { Button, LineEdit } from "std-widgets.slint";
 
+component NavButton inherits Rectangle {
+    in property <string> caption;
+    in property <string> glyph;
+    in property <bool> active;
+    callback clicked;
+    background: active ? #eaf2f1 : #ffffff;
+    border-radius: 10px;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 2px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.glyph; color: root.active ? #174a59 : #849197; font-size: 19px; horizontal-alignment: center; }
+            Text { text: root.caption; color: root.active ? #174a59 : #849197; font-size: 9px; font-weight: root.active ? 700 : 500; horizontal-alignment: center; }
+        }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
 export component MainWindow inherits Window {
     title: "Obra Nacional | Biblia Abierta Cuba";
     width: 420px;
@@ -259,24 +279,4 @@ export component MainWindow inherits Window {
             }
         }
     }
-}
-
-component NavButton inherits Rectangle {
-    in property <string> caption;
-    in property <string> glyph;
-    in property <bool> active;
-    callback clicked;
-    background: active ? #eaf2f1 : #ffffff;
-    border-radius: 10px;
-    HorizontalLayout {
-        alignment: center;
-        spacing: 2px;
-        VerticalLayout {
-            alignment: center;
-            spacing: 2px;
-            Text { text: root.glyph; color: root.active ? #174a59 : #849197; font-size: 19px; horizontal-alignment: center; }
-            Text { text: root.caption; color: root.active ? #174a59 : #849197; font-size: 9px; font-weight: root.active ? 700 : 500; horizontal-alignment: center; }
-        }
-    }
-    TouchArea { clicked => { root.clicked(); } }
 }
