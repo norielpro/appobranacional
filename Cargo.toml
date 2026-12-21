@@ -31,3 +31,15 @@ debug = 0
 strip = "symbols"
 codegen-units = 1
 incremental = false
+
+[package.metadata.android.application]
+label = "Biblia Abierta Cuba"
+
+[[package.metadata.android.application.activity]]
+name = "android.app.NativeActivity"
+exported = true
+intent_filter = [{ actions = ["android.intent.action.MAIN"], categories = ["android.intent.category.LAUNCHER"] }]
+
+[[package.metadata.android.application.activity.meta_data]]
+name = "android.app.lib_name"
+value = "appobranacional"
