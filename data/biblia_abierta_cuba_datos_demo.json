@@ -109,8 +109,9 @@
   },
   "acceso": {
     "contactos_requieren_autenticacion": true,
-    "metodo_verificacion": "servidor",
-    "nota": "No guardar contraseñas reales en este JSON. La validación debe realizarse en un servidor."
+    "metodo_verificacion": "local_json",
+    "clave_contactos": "ibawow27",
+    "nota": "La clave está en este JSON público y puede ser vista por cualquiera que acceda al archivo; solo sirve como bloqueo básico dentro de la aplicación, no como protección segura de los contactos."
   },
   "contactos": {
     "fuente": "api",
