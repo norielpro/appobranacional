@@ -64,10 +64,90 @@ fn apply_config(window: &MainWindow, config: Value) {
     window.set_sync_status("Datos actualizados desde Internet".into());
 }
 
+
+fn contact_value(contact: &Value, field: &str) -> String {
+    let value = contact.get(field);
+    match value {
+        Some(Value::String(s)) if !s.trim().is_empty() && !s.eq_ignore_ascii_case("no") && !s.eq_ignore_ascii_case("null") => s.trim().to_string(),
+        Some(Value::Number(n)) => n.to_string(),
+        Some(Value::Array(items)) if !items.is_empty() => items.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "),
+        _ => "No tiene esos datos".to_string(),
+    }
+}
+
+fn find_contact_list(value: &Value) -> Option<&Vec<Value>> {
+    if let Some(items) = value.as_array() { return Some(items); }
+    for key in ["contactos", "contacts", "data", "personas", "directorio", "results"] {
+        if let Some(items) = value.get(key).and_then(Value::as_array) { return Some(items); }
+        if let Some(nested) = value.get(key) {
+            if let Some(items) = find_contact_list(nested) { return Some(items); }
+        }
+    }
+    None
+}
+
+fn format_contacts(value: &Value) -> Option<String> {
+    let entries = find_contact_list(value)?;
+    let mut blocks = Vec::new();
+    for person in entries {
+        if !person.is_object() { continue; }
+        let name = format!("{} {}", contact_value(person, "nombre"), contact_value(person, "apellidos"));
+        let fields = [
+            ("Credencial", "credencial"), ("Distrito", "distrito"),
+            ("Dirección", "direccion"), ("Ciudad", "ciudad"),
+            ("Provincia", "provincia"), ("Móvil", "movil"),
+            ("Correo", "correo"), ("Iglesia", "iglesia"),
+            ("Presbiterios", "presbiterios"),
+        ];
+        let mut lines = vec![name];
+        for (label, key) in fields {
+            lines.push(format!("{label}: {}", contact_value(person, key)));
+        }
+        blocks.push(lines.join("\\n"));
+    }
+    if blocks.is_empty() { None } else { Some(blocks.join("\\n\\n────────────\\n\\n")) }
+}
+
+fn load_contacts(url: String, weak: slint::Weak<MainWindow>) {
+    thread::spawn(move || {
+        let result = reqwest::blocking::Client::builder()
+            .connect_timeout(Duration::from_secs(8))
+            .timeout(Duration::from_secs(20))
+            .build()
+            .and_then(|client| client.get(&url).send())
+            .and_then(|response| response.error_for_status())
+            .and_then(|response| response.json::<Value>());
+        match result {
+            Ok(data) => {
+                let formatted = format_contacts(&data);
+                let _ = weak.upgrade_in_event_loop(move |ui| {
+                    match formatted {
+                        Some(text) => {
+                            ui.set_contacts_text(text.into());
+                            ui.set_contacts_message("Directorio actualizado.".into());
+                        }
+                        None => {
+                            ui.set_contacts_text("La API respondió, pero no contiene una lista de contactos válida. No se mostrarán datos de demostración.".into());
+                            ui.set_contacts_message("No se encontró un directorio válido.".into());
+                        }
+                    }
+                });
+            }
+            Err(error) => {
+                let message = format!("No se pudieron descargar los contactos: {error}");
+                let _ = weak.upgrade_in_event_loop(move |ui| {
+                    ui.set_contacts_text("No hay contactos disponibles sin conexión. No se mostrarán datos de demostración.".into());
+                    ui.set_contacts_message(message.into());
+                });
+            }
+        }
+    });
+}
+
 // This function runs only after the Slint event loop has started.
 // Network work stays on a background thread and has a timeout, so the
 // first screen never depends on Internet access.
-fn start_remote_config_load(weak: slint::Weak<MainWindow>, contacts_key: Arc<Mutex<Option<String>>>) {
+fn start_remote_config_load(weak: slint::Weak<MainWindow>, contacts_key: Arc<Mutex<Option<String>>>, contacts_url: Arc<Mutex<Option<String>>>) {
     thread::spawn(move || {
         let result = reqwest::blocking::Client::builder()
             .connect_timeout(Duration::from_secs(8))
@@ -110,7 +190,7 @@ fn android_main(app: slint::android::AndroidApp) {
     };
 
     // The access key is read from the central JSON, not hardcoded in the APK.
-    let contacts_key: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+    let contacts_key: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));\n    let contacts_url: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
     let key_for_callback = contacts_key.clone();
     let weak_for_callback = window.as_weak();
     window.on_verify_contacts(move |entered| {
