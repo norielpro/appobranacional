@@ -103,7 +103,7 @@ fn format_contacts(value: &Value) -> Option<String> {
         for (label, key) in fields {
             lines.push(format!("{label}: {}", contact_value(person, key)));
         }
-        blocks.push(lines.join("\\n"));
+        blocks.push(lines.join("\n"));
     }
     if blocks.is_empty() { None } else { Some(blocks.join("\n\n────────────\n\n")) }
 }
@@ -192,7 +192,8 @@ fn android_main(app: slint::android::AndroidApp) {
     };
 
     // The access key is read from the central JSON, not hardcoded in the APK.
-    let contacts_key: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));\n    let contacts_url: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+    let contacts_key: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+    let contacts_url: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
     let key_for_callback = contacts_key.clone();
     let weak_for_callback = window.as_weak();
     let url_for_callback = contacts_url.clone();
