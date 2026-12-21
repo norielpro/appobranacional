@@ -33,7 +33,7 @@ function render(page=currentPage) {
   const views=[homeView,contactsView,activitiesView,programView,historyView];
   $("#content").innerHTML='<section class="page space-y-4">'+views[page]()+'</section>';
   if(page===0) applyPromise();
-  $("#content").scrollTop=0;
+  $("#content").scrollTo({top:0,behavior:"smooth"});
   if(page===1) bindContacts();
 }
 function homeView() {
