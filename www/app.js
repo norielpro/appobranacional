@@ -249,7 +249,8 @@ async function scheduleEventReminder(event) {
     alert("Recordatorio activado para el día anterior a la actividad.");
   } catch(error) { console.error(error); alert("No se pudo programar el recordatorio. Comprueba los permisos de notificación."); }
 }
-\nfunction activitiesView() {
+
+function activitiesView() {
   let html='<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Vida de la comunidad</p><h1 class="mt-1 text-3xl font-extrabold">Actividades</h1><p class="mt-1 text-sm text-slate-500">Próximos encuentros y celebraciones.</p></div>';
   const list=events(); if(!list.length) return html+emptyState("No hay actividades publicadas.");
   list.forEach(event=>{
