@@ -107,7 +107,7 @@ function showContacts(offline) {
   target.innerHTML=contactListMarkup(offline);
 }
 
-async async function saveContactToPhone(person) {
+async function saveContactToPhone(person) {
   const phone=field(person,"movil","telefono","celular","phone"), email=field(person,"correo","email");
   const first=field(person,"nombre","name"), last=field(person,"apellidos","apellido","surname");
   const lines=["BEGIN:VCARD","VERSION:3.0","FN:"+contactName(person),"N:"+(last===NO_DATA?"":last)+";"+(first===NO_DATA?"":first)+";;;"];
