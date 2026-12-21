@@ -2,7 +2,7 @@ const CONFIG_URL = "https://raw.githubusercontent.com/norielpro/appobranacional/
 const CONFIG_CACHE = "bac_config_v1";
 const CONTACT_CACHE = "bac_contacts_v1";
 const NO_DATA = "No tiene esos datos";
-let config = null, currentPage = 0, contacts = [];
+let config = null, currentPage = 0, contacts = [], syncMessage = "Preparando información…";
 
 const $ = (s, root=document) => root.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -14,15 +14,25 @@ const field = (obj, ...keys) => {
 const today = () => { const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
 const dateLabel = value => { if(!value) return "Fecha por confirmar"; const d=new Date(value+"T12:00:00"); return isNaN(d) ? value : new Intl.DateTimeFormat("es",{day:"numeric",month:"long",year:"numeric"}).format(d); };
 const emptyState = message => '<div class="card p-5 text-center text-sm text-slate-500">'+esc(message)+'</div>';
-function setStatus(message) { const node=$("#sync-status"); if(node) node.textContent=message; }
+function setStatus(message) { syncMessage=message; const node=$("#sync-status"); if(node) node.textContent=message; }
 function events() { return config && config.actividades && Array.isArray(config.actividades.eventos) ? config.actividades.eventos.filter(e=>e.visible!==false) : []; }
 function programs() { return config && config.programas_eventos && Array.isArray(config.programas_eventos.programas) ? config.programas_eventos.programas : []; }
 
+function applyPromise() {
+  const list=config && config.inicio && config.inicio.promesas_diarias ? config.inicio.promesas_diarias.filter(p=>p.activo!==false) : [];
+  if(!list.length) return;
+  const start=new Date(new Date().getFullYear(),0,0);
+  const day=Math.floor((new Date()-start)/86400000);
+  const promise=list[day%list.length];
+  $("#promise-text").textContent=promise.texto||"Una palabra de esperanza.";
+  $("#promise-reference").textContent=promise.referencia||"";
+}
 function render(page=currentPage) {
   currentPage=page;
   document.querySelectorAll(".nav-item").forEach(b=>{ const active=Number(b.dataset.go)===page; b.classList.toggle("active",active); b.setAttribute("aria-current",active?"page":"false"); });
   const views=[homeView,contactsView,activitiesView,programView,historyView];
   $("#content").innerHTML='<section class="page space-y-4">'+views[page]()+'</section>';
+  if(page===0) applyPromise();
   $("#content").scrollTop=0;
   if(page===1) bindContacts();
 }
@@ -32,7 +42,7 @@ function homeView() {
   return '<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Iglesias de la Biblia Abierta</p><h1 class="mt-1 text-3xl font-extrabold tracking-tight">Bienvenido</h1><p class="mt-1 text-sm text-slate-500">Unidos en la Palabra y en la misión.</p></div>'+
   '<div class="hero relative overflow-hidden rounded-[26px] p-6 text-white shadow-soft"><div class="absolute -right-10 -top-12 h-44 w-44 rounded-full border-[22px] border-white/5"></div><div class="relative"><p class="text-[10px] font-extrabold tracking-[.22em] text-[#f3cf82]">PROMESA DE HOY</p><p id="promise-text" class="mt-5 text-[21px] font-semibold leading-relaxed">Porque de tal manera amó Dios al mundo.</p><p id="promise-reference" class="mt-5 text-xs font-extrabold tracking-widest text-[#f3cf82]">JUAN 3:16</p><p class="mt-2 text-xs text-white/65">Una palabra de esperanza para comenzar el día.</p></div></div>'+
   '<div class="grid grid-cols-2 gap-3"><button data-go="2" class="card p-4 text-left"><span class="text-2xl text-teal">▦</span><span class="mt-2 block text-sm font-bold">Actividades</span><span class="mt-1 block text-xs text-slate-500">Próximos encuentros</span></button><button data-go="4" class="card p-4 text-left"><span class="text-2xl text-teal">✧</span><span class="mt-2 block text-sm font-bold">Nuestra historia</span><span class="mt-1 block text-xs text-slate-500">Conoce nuestra obra</span></button></div>'+
-  '<div class="card p-4"><p class="text-[10px] font-extrabold tracking-[.18em] text-teal">EN COMUNIDAD</p><h2 class="mt-2 text-lg font-bold">Creciendo juntos</h2><p class="mt-1 text-sm leading-relaxed text-slate-500">Conoce las actividades, los encuentros y la labor de las Iglesias de la Biblia Abierta en Cuba.</p><p id="sync-status" class="mt-3 text-[11px] text-slate-400">Preparando información…</p></div>';
+  '<div class="card p-4"><p class="text-[10px] font-extrabold tracking-[.18em] text-teal">EN COMUNIDAD</p><h2 class="mt-2 text-lg font-bold">Creciendo juntos</h2><p class="mt-1 text-sm leading-relaxed text-slate-500">Conoce las actividades, los encuentros y la labor de las Iglesias de la Biblia Abierta en Cuba.</p><p id="sync-status" class="mt-3 text-[11px] text-slate-400">'+esc(syncMessage)+'</p></div>';
 }
 function contactsView() {
   return '<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Directorio nacional</p><h1 class="mt-1 text-3xl font-extrabold">Contactos</h1><p class="mt-1 text-sm text-slate-500">Directorio de la familia de Biblia Abierta en Cuba.</p></div>'+
