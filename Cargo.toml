@@ -24,6 +24,7 @@ slint-build = "1.19"
 [package.metadata.android]
 package = "com.norielpro.appobranacional"
 apk_name = "appobranacional"
+res = "android_res"
 
 [profile.dev]
 opt-level = "s"
@@ -34,6 +35,7 @@ incremental = false
 
 [package.metadata.android.application]
 label = "Biblia Abierta Cuba"
+icon = "@mipmap/ic_launcher"
 
 [[package.metadata.android.application.activity]]
 name = "android.app.NativeActivity"
