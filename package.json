@@ -3,7 +3,19 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "build": "tailwindcss -i ./src/input.css -o ./www/assets/app.css --minify" },
-  "dependencies": { "@capacitor/android": "6.2.1", "@capacitor/core": "6.2.1" },
-  "devDependencies": { "@capacitor/cli": "6.2.1", "tailwindcss": "3.4.17" }
+  "scripts": {
+    "build": "tailwindcss -i ./src/input.css -o ./www/assets/app.css --minify && esbuild ./www/app.js --bundle --format=esm --outfile=./www/assets/app.bundle.js"
+  },
+  "dependencies": {
+    "@capacitor/android": "6.2.1",
+    "@capacitor/core": "6.2.1",
+    "@capacitor/local-notifications": "6.0.2",
+    "@capacitor/share": "6.0.2",
+    "jspdf": "^2.5.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "6.2.1",
+    "tailwindcss": "3.4.17",
+    "esbuild": "^0.24.2"
+  }
 }
