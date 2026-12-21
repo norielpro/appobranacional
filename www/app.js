@@ -1,6 +1,10 @@
 const CONFIG_URL = "https://raw.githubusercontent.com/norielpro/appobranacional/main/data/biblia_abierta_cuba_datos_demo.json";
 const CONFIG_CACHE = "bac_config_v1";
 const CONTACT_CACHE = "bac_contacts_v1";
+const FAVORITES_CACHE = "bac_contact_favorites_v1";
+let contactSearch = "", favoritesOnly = false;
+let contactFavorites = new Set();
+try { contactFavorites = new Set(JSON.parse(localStorage.getItem(FAVORITES_CACHE)||"[]")); } catch {}
 const NO_DATA = "No tiene esos datos";
 let config = null, currentPage = 0, contacts = [], contactsUnlocked = false, syncMessage = "Preparando información…";
 
@@ -44,7 +48,7 @@ function homeView() {
 }
 function contactsView() {
   const intro='<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Directorio nacional</p><h1 class="mt-1 text-3xl font-extrabold">Contactos</h1><p class="mt-1 text-sm text-slate-500">Directorio de la familia de Biblia Abierta en Cuba.</p></div>';
-  if(contactsUnlocked) return intro+'<div id="contacts-results" class="space-y-2">'+(contacts.length?contactListMarkup(false):emptyState("Cargando directorio…"))+'</div>';
+  if(contactsUnlocked) return intro+'<div class="card space-y-3 p-3"><input id="contact-search" class="field" type="search" value="'+esc(contactSearch)+'" placeholder="Buscar por nombre, credencial, iglesia…" aria-label="Buscar contactos"><div class="flex gap-2"><button type="button" data-contact-filter="all" class="contact-action flex-1">Todos</button><button type="button" data-contact-filter="favorites" class="contact-action flex-1">★ Favoritos</button></div></div><div id="contacts-results" class="space-y-2">'+(contacts.length?contactListMarkup(false):emptyState("Cargando directorio…"))+'</div>';
   return intro+'<div id="contacts-panel" class="card p-5"><div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#fff3df] text-2xl text-[#a97527]">♙</div><h2 class="mt-3 text-center text-lg font-extrabold">Directorio protegido</h2><p class="mt-1 text-center text-sm text-slate-500">Introduce la clave de acceso para consultar los contactos.</p><form id="contacts-form" class="mt-4 space-y-3"><input id="contacts-key" class="field" type="password" autocomplete="off" placeholder="Contraseña de acceso" required><button class="btn-primary w-full" type="submit">Desbloquear directorio</button></form><p id="contacts-message" role="status" class="mt-3 text-center text-xs text-slate-500">La configuración se carga al iniciar.</p></div><div id="contacts-results" class="space-y-3"></div>';
 }
 function bindContacts() {
@@ -83,13 +87,21 @@ function contactName(person) {
   const first=field(person,"nombre","name"), last=field(person,"apellidos","apellido","surname");
   return [first,last].filter(v=>v!==NO_DATA).join(" ")||"Nombre no disponible";
 }
+function contactSearchText(person) { return Object.values(person).filter(valid).map(v=>String(v)).join(" ").toLocaleLowerCase("es"); }
+function isFavorite(index) { return contactFavorites.has(String(index)); }
+function saveFavorites() { try { localStorage.setItem(FAVORITES_CACHE,JSON.stringify([...contactFavorites])); } catch {} }
 function contactListMarkup(offline) {
-  let html='<p class="px-1 pb-1 text-xs font-semibold text-slate-500">'+contacts.length+' contactos · '+(offline?"copia guardada":"directorio actualizado")+'</p>';
-  contacts.forEach((person,index)=>{
-    html+='<button type="button" data-contact-index="'+index+'" class="card flex w-full items-center justify-between gap-3 p-4 text-left transition active:scale-[.99]"><span class="min-w-0"><span class="block truncate text-sm font-extrabold text-ink">'+esc(contactName(person))+'</span><span class="mt-1 block truncate text-[11px] font-semibold uppercase tracking-wider text-teal">'+esc(field(person,"credencial"))+'</span></span><span class="shrink-0 text-lg text-teal">›</span></button>';
+  const filtered=contacts.map((person,index)=>({person,index})).filter(({person,index})=>(!favoritesOnly||isFavorite(index))&&(!contactSearch||contactSearchText(person).includes(contactSearch.toLocaleLowerCase("es"))));
+  let html='<p class="px-1 pb-1 text-xs font-semibold text-slate-500">'+filtered.length+' de '+contacts.length+' contactos · '+(offline?"copia guardada":"directorio actualizado")+'</p>';
+  if(!filtered.length) return html+emptyState(favoritesOnly&&!contactSearch?"Todavía no tienes contactos favoritos.":"No se encontraron contactos.");
+  filtered.forEach(({person,index})=>{
+    html+='<div class="card flex items-center gap-2 p-3"><button type="button" data-contact-index="'+index+'" class="min-w-0 flex-1 p-1 text-left"><span class="block truncate text-sm font-extrabold text-ink">'+esc(contactName(person))+'</span><span class="mt-1 block truncate text-[11px] font-semibold uppercase tracking-wider text-teal">'+esc(field(person,"credencial"))+'</span></button><button type="button" data-favorite-index="'+index+'" class="h-10 w-10 shrink-0 rounded-xl text-xl '+(isFavorite(index)?"text-amber-500":"text-slate-300")+'" aria-label="Cambiar favorito">'+(isFavorite(index)?"★":"☆")+'</button></div>';
   });
   return html;
 }
+function refreshContactList() { const target=$("#contacts-results"); if(target) target.innerHTML=contactListMarkup(false); }
+function toggleFavorite(index) { const key=String(index); if(contactFavorites.has(key)) contactFavorites.delete(key); else contactFavorites.add(key); saveFavorites(); refreshContactList(); }
+
 function showContacts(offline) {
   const target=$("#contacts-results"); if(!target) return;
   target.innerHTML=contactListMarkup(offline);
