@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+:root { color-scheme:light; font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+* { -webkit-tap-highlight-color:transparent; }
+html,body { min-height:100%; margin:0; background:#f4f7f8; }
+body { overscroll-behavior-y:none; }
+button,input { font:inherit; }
+.safe-top { padding-top:max(env(safe-area-inset-top),12px); }
+.safe-bottom { padding-bottom:max(env(safe-area-inset-bottom),8px); }
+.app-shell { min-height:100dvh; }
+.page-scroll { height:calc(100dvh - 148px); overflow-y:auto; overscroll-behavior:contain; }
+.nav-item { display:flex; flex:1; flex-direction:column; align-items:center; justify-content:center; gap:4px; min-width:0; color:#829198; font-size:10px; font-weight:600; }
+.nav-item svg { width:21px; height:21px; stroke-width:1.8; }
+.nav-item.active { color:#0f6470; }
+.nav-item.active .nav-icon { background:#e4f0ef; }
+.nav-icon { width:38px; height:30px; display:flex; align-items:center; justify-content:center; border-radius:12px; }
+.page { animation:fade-in .22s ease-out; }
+@keyframes fade-in { from {opacity:.5;transform:translateY(5px)} to {opacity:1;transform:translateY(0)} }
+.card { background:#fff; border:1px solid #e6edef; border-radius:20px; box-shadow:0 8px 24px rgba(21,55,70,.045); }
+.hero { background:linear-gradient(145deg,#123b4a 0%,#1d6270 100%); }
+.field { width:100%; border:1px solid #dce5e7; border-radius:13px; padding:13px 14px; outline:none; background:#fbfdfd; color:#153746; }
+.field:focus { border-color:#0f6470; box-shadow:0 0 0 3px rgba(15,100,112,.12); }
+.btn-primary { border-radius:13px; background:#0f6470; color:#fff; padding:13px 18px; font-weight:700; }
+.contact-action { border:1px solid #e2eaec; border-radius:11px; padding:8px 11px; color:#0f6470; font-size:12px; font-weight:700; }

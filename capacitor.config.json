@@ -1,0 +1,7 @@
+{
+  "appId": "com.norielpro.appobranacional",
+  "appName": "Biblia Abierta Cuba",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": { "androidScheme": "https" }
+}

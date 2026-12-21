@@ -1,47 +1,25 @@
-# App Obra Nacional
+# Biblia Abierta Cuba
 
-Aplicación Android desarrollada principalmente con **Rust + Slint**, con persistencia local mediante **SQLite**.
-
-## Estado
-
-Este repositorio contiene la base técnica inicial. La definición funcional de la aplicación (módulos, pantallas y entidades de datos) queda pendiente de concretar para evitar inventar requisitos.
+Aplicación Android basada en **HTML, Tailwind CSS, JavaScript y Capacitor**.
 
 ## Tecnología
+- HTML y Tailwind CSS para la interfaz adaptable.
+- JavaScript para navegación, datos, contactos y sincronización.
+- Capacitor 6 para empaquetar la aplicación como APK Android.
+- GitHub Actions para generar automáticamente la APK.
 
-- Rust
-- Slint 1.19
-- SQLite mediante rusqlite
-- Android ARM64 (aarch64)
-- GitHub Actions para compilar la APK
+## Compatibilidad
+- Android 8.0 (API 26) o superior.
+- Identificador: `com.norielpro.appobranacional`.
+- Se conserva el icono oficial guardado en `android_res/mipmap-xxxhdpi/ic_launcher.png`; durante la compilación se generan sus tamaños para Android.
 
-## Compilación local de escritorio
+## Datos
+La aplicación consulta el JSON central:
+https://raw.githubusercontent.com/norielpro/appobranacional/main/data/biblia_abierta_cuba_datos_demo.json
 
-```bash
-cargo run
-```
+Los contactos se solicitan únicamente después de introducir la clave configurada en el JSON. Si no hay conexión, se utiliza la última copia de datos guardada, cuando exista. Nunca se presentan los contactos de demostración del JSON como contactos reales.
 
-## Compilación Android
+**Privacidad:** la clave alojada en un JSON público solo ofrece un bloqueo básico de interfaz; no protege los datos frente a alguien que inspeccione el archivo o la aplicación.
 
-Requisitos: Android SDK, Android NDK r30 o superior, Java 17 y el target Rust Android.
-
-```bash
-rustup target add aarch64-linux-android
-cargo install --locked cargo-apk2
-cargo apk2 build --target aarch64-linux-android --lib --release
-```
-
-La APK se genera en `target/release/apk/`.
-
-## GitHub Actions
-
-El workflow `.github/workflows/android.yml` se ejecuta al hacer push o pull request a `main`, y también manualmente desde la pestaña **Actions**.
-
-La APK se publica como artifact de la ejecución.
-
-## Base de datos
-
-Las migraciones SQLite están en `migrations/`. La ruta de almacenamiento debe apuntar al directorio privado de la aplicación Android cuando se implemente la inicialización de la base de datos.
-
-## Próximo paso
-
-Definir el propósito y los flujos funcionales de la aplicación para diseñar el esquema SQLite y las pantallas definitivas.
+## Compilación
+GitHub Actions compila la APK en cada push a `main`. El archivo se publica como artifact de la ejecución.

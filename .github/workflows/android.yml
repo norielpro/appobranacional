@@ -12,24 +12,16 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build Android APK (ARM64)
+    name: Build Biblia Abierta Cuba (Android)
     runs-on: ubuntu-latest
-    env:
-      CARGO_TERM_COLOR: always
-      CARGO_INCREMENTAL: 0
-      CARGO_TARGET_DIR: ${{ github.workspace }}/target
-      # NDK 27 is older than Slint's prebuilt Skia runtime requirement (NDK r30).
-      # Build Skia from source to avoid startup crashes caused by missing NDK symbols.
-      FORCE_SKIA_BUILD: "1"
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          targets: aarch64-linux-android
+          node-version: "20"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -37,38 +29,53 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Configure Android SDK
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install image tools
+        run: sudo apt-get update && sudo apt-get install -y imagemagick
+
+      - name: Install web dependencies
+        run: npm install
+
+      - name: Preserve the official launcher icon
         shell: bash
         run: |
-          echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> "$GITHUB_ENV"
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "Android sdkmanager was not found on the runner."
-            exit 1
-          fi
-          set +o pipefail
-          yes | "$SDKMANAGER" --licenses >/dev/null || true
-          set -o pipefail
-          "$SDKMANAGER" "platform-tools" "platforms;android-36" "cmake;3.31.6" "ndk;27.2.12479018"
-          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          mkdir -p www/assets
+          cp android_res/mipmap-xxxhdpi/ic_launcher.png www/assets/icon.png
 
-      - name: Install cargo-apk2
-        run: cargo install --locked cargo-apk2
+      - name: Build HTML and Tailwind CSS
+        run: npm run build
 
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@v2
-        with:
-          key: android-arm64
+      - name: Generate Android project
+        run: npx cap add android
+
+      - name: Configure Android 8 minimum and official app icon
+        shell: bash
+        run: |
+          sed -i 's/minSdkVersion = 22/minSdkVersion = 26/' android/variables.gradle
+          mkdir -p android/app/src/main/res/mipmap-mdpi android/app/src/main/res/mipmap-hdpi android/app/src/main/res/mipmap-xhdpi android/app/src/main/res/mipmap-xxhdpi android/app/src/main/res/mipmap-xxxhdpi
+          rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          for spec in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+            density="${spec%%:*}"
+            size="${spec##*:}"
+            convert android_res/mipmap-xxxhdpi/ic_launcher.png -resize "${size}x${size}" "android/app/src/main/res/mipmap-${density}/ic_launcher.png"
+            cp "android/app/src/main/res/mipmap-${density}/ic_launcher.png" "android/app/src/main/res/mipmap-${density}/ic_launcher_round.png"
+          done
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
 
       - name: Build debug APK
-        run: cargo apk2 build --target aarch64-linux-android --lib
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
 
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: appobranacional-android-arm64-debug
-          path: target/debug/apk/*.apk
+          name: Biblia-Abierta-Cuba-Android
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
