@@ -1,4 +1,4 @@
-import { Button, LineEdit } from "std-widgets.slint";
+import { Button, LineEdit, ScrollView } from "std-widgets.slint";
 
 component NavButton inherits Rectangle {
     in property <string> caption;
@@ -35,6 +35,7 @@ export component MainWindow inherits Window {
     in-out property <string> contacts-password: "";
     in-out property <bool> contacts-unlocked: false;
     in-out property <string> contacts-message: "Introduce la clave para acceder al directorio.";
+    in-out property <string> contacts-text: "Los contactos se descargarán después de validar la contraseña.";
     callback verify-contacts(string);
 
 
@@ -168,7 +169,21 @@ export component MainWindow inherits Window {
                                 spacing: 10px;
                                 Text { text: "✓"; color: #25804b; font-size: 38px; horizontal-alignment: center; }
                                 Text { text: "Acceso autorizado"; color: #153746; font-size: 19px; font-weight: 800; horizontal-alignment: center; }
-                                Text { text: "La clave ha sido aceptada. La conexión y visualización del directorio real todavía están pendientes."; color: #708087; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+                                Text { text: root.contacts-message; color: #708087; font-size: 11px; horizontal-alignment: center; wrap: word-wrap; }
+                                ScrollView {
+                                    width: 100%;
+                                    height: 390px;
+                                    VerticalLayout {
+                                        width: 100%;
+                                        Text {
+                                            text: root.contacts-text;
+                                            color: #304b55;
+                                            font-size: 12px;
+                                            width: 100%;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
