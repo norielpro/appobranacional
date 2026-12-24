@@ -2,7 +2,8 @@ slint::include_modules!();
 
 use chrono::Datelike;
 use serde_json::Value;
-use std::{sync::{Arc, Mutex}, thread, time::Duration};
+use std::{path::PathBuf, sync::{Arc, Mutex}, thread, time::Duration};
+use rusqlite::{Connection, params};
 
 const CONFIG_URL: &str = "https://raw.githubusercontent.com/norielpro/appobranacional/main/data/biblia_abierta_cuba_datos_demo.json";
 
@@ -86,11 +87,69 @@ fn find_contact_list(value: &Value) -> Option<&Vec<Value>> {
     None
 }
 
-fn format_contacts(value: &Value) -> Option<String> {
-    let entries = find_contact_list(value)?;
+fn database_path() -> PathBuf {
+    let base = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("TMPDIR").map(PathBuf::from))
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    base.join("biblia_abierta_contacts.sqlite3")
+}
+
+fn open_contacts_db() -> Result<Connection, Box<dyn std::error::Error>> {
+    let path = database_path();
+    if let Some(parent) = path.parent() { std::fs::create_dir_all(parent)?; }
+    let db = Connection::open(path)?;
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS contacts (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)",
+        [],
+    )?;
+    Ok(db)
+}
+
+fn cached_contacts() -> Result<Vec<Value>, Box<dyn std::error::Error>> {
+    let db = open_contacts_db()?;
+    let mut stmt = db.prepare("SELECT payload FROM contacts ORDER BY id")?;
+    let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+    let mut contacts = Vec::new();
+    for row in rows {
+        let raw = row?;
+        if let Ok(value) = serde_json::from_str::<Value>(&raw) { contacts.push(value); }
+    }
+    Ok(contacts)
+}
+
+fn save_contacts_once(contacts: &[Value]) -> Result<(), Box<dyn std::error::Error>> {
+    let db = open_contacts_db()?;
+    let count: i64 = db.query_row("SELECT COUNT(*) FROM contacts", [], |row| row.get(0))?;
+    if count > 0 { return Ok(()); }
+    let tx = db.unchecked_transaction()?;
+    {
+        let mut insert = tx.prepare("INSERT INTO contacts(payload) VALUES (?1)")?;
+        for contact in contacts {
+            insert.execute(params![serde_json::to_string(contact)?])?;
+        }
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+fn contact_matches(person: &Value, search: &str, district: &str) -> bool {
+    let search = search.trim().to_lowercase();
+    let district = district.trim().to_lowercase();
+    let searchable = ["nombre", "apellidos", "credencial"].iter()
+        .map(|key| contact_value(person, key))
+        .collect::<Vec<_>>().join(" ").to_lowercase();
+    let person_district = contact_value(person, "distrito").to_lowercase();
+    (search.is_empty() || searchable.contains(&search))
+        && (district.is_empty() || person_district.contains(&district))
+}
+
+fn format_contact_results(contacts: &[Value], search: &str, district: &str) -> (String, usize) {
+    let matching: Vec<&Value> = contacts.iter()
+        .filter(|person| person.is_object() && contact_matches(person, search, district))
+        .collect();
     let mut blocks = Vec::new();
-    for person in entries {
-        if !person.is_object() { continue; }
+    for person in &matching {
         let name = format!("{} {}", contact_value(person, "nombre"), contact_value(person, "apellidos"));
         let fields = [
             ("Credencial", "credencial"), ("Distrito", "distrito"),
@@ -105,39 +164,61 @@ fn format_contacts(value: &Value) -> Option<String> {
         }
         blocks.push(lines.join("\n"));
     }
-    if blocks.is_empty() { None } else { Some(blocks.join("\n\n────────────\n\n")) }
+    let text = if blocks.is_empty() {
+        "No se encontraron contactos con esos criterios.".to_string()
+    } else {
+        blocks.join("\n\n────────────\n\n")
+    };
+    (text, matching.len())
 }
 
-fn load_contacts(url: String, weak: slint::Weak<MainWindow>) {
+fn update_contact_view(
+    weak: &slint::Weak<MainWindow>,
+    contacts: &[Value],
+    search: String,
+    district: String,
+    message: String,
+) {
+    let (text, count) = format_contact_results(contacts, &search, &district);
+    let _ = weak.upgrade_in_event_loop(move |ui| {
+        ui.set_contacts_text(text.into());
+        ui.set_contacts_count(format!("{count} contacto(s)").into());
+        ui.set_contacts_message(message.into());
+    });
+}
+
+fn load_contacts(url: String, weak: slint::Weak<MainWindow>, contacts_store: Arc<Mutex<Vec<Value>>>) {
     thread::spawn(move || {
         let result = reqwest::blocking::Client::builder()
             .connect_timeout(Duration::from_secs(8))
-            .timeout(Duration::from_secs(20))
+            .timeout(Duration::from_secs(30))
             .build()
             .and_then(|client| client.get(&url).send())
             .and_then(|response| response.error_for_status())
             .and_then(|response| response.json::<Value>());
         match result {
             Ok(data) => {
-                let formatted = format_contacts(&data);
-                let _ = weak.upgrade_in_event_loop(move |ui| {
-                    match formatted {
-                        Some(text) => {
-                            ui.set_contacts_text(text.into());
-                            ui.set_contacts_message("Directorio actualizado.".into());
-                        }
-                        None => {
-                            ui.set_contacts_text("La API respondió, pero no contiene una lista de contactos válida. No se mostrarán datos de demostración.".into());
-                            ui.set_contacts_message("No se encontró un directorio válido.".into());
-                        }
-                    }
-                });
+                let entries = find_contact_list(&data).cloned().unwrap_or_default();
+                if entries.is_empty() {
+                    let _ = weak.upgrade_in_event_loop(|ui| {
+                        ui.set_contacts_message("La API no contiene contactos válidos.".into());
+                    });
+                    return;
+                }
+                if let Err(error) = save_contacts_once(&entries) {
+                    let message = format!("No se pudieron guardar los contactos: {error}");
+                    let _ = weak.upgrade_in_event_loop(move |ui| ui.set_contacts_message(message.into()));
+                    return;
+                }
+                if let Ok(mut stored) = contacts_store.lock() { *stored = entries.clone(); }
+                update_contact_view(&weak, &entries, String::new(), String::new(),
+                    "Contactos descargados y guardados para uso sin conexión.".to_string());
             }
             Err(error) => {
                 let message = format!("No se pudieron descargar los contactos: {error}");
                 let _ = weak.upgrade_in_event_loop(move |ui| {
-                    ui.set_contacts_text("No hay contactos disponibles sin conexión. No se mostrarán datos de demostración.".into());
                     ui.set_contacts_message(message.into());
+                    ui.set_contacts_text("No hay contactos descargados todavía. Comprueba Internet e inténtalo nuevamente.".into());
                 });
             }
         }
@@ -194,9 +275,19 @@ fn android_main(app: slint::android::AndroidApp) {
     // The access key is read from the central JSON, not hardcoded in the APK.
     let contacts_key: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
     let contacts_url: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+    let contacts_store: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
     let key_for_callback = contacts_key.clone();
     let weak_for_callback = window.as_weak();
     let url_for_callback = contacts_url.clone();
+    let contacts_for_callback = contacts_store.clone();
+    window.on_filter_contacts({
+        let weak = window.as_weak();
+        let store = contacts_store.clone();
+        move |search, district| {
+            let contacts = store.lock().map(|items| items.clone()).unwrap_or_default();
+            update_contact_view(&weak, &contacts, search.to_string(), district.to_string(), "Filtros aplicados localmente.".to_string());
+        }
+    });
     window.on_verify_contacts(move |entered| {
         let expected = key_for_callback.lock().ok().and_then(|stored| stored.clone());
         if let Some(ui) = weak_for_callback.upgrade() {
@@ -204,12 +295,20 @@ fn android_main(app: slint::android::AndroidApp) {
                 None => ui.set_contacts_message("Todavía se están cargando los datos. Inténtalo de nuevo.".into()),
                 Some(expected_key) if !expected_key.is_empty() && entered.as_str() == expected_key.as_str() => {
                     ui.set_contacts_unlocked(true);
-                    ui.set_contacts_message("Clave correcta. Descargando directorio...".into());
+                    ui.set_contacts_message("Clave correcta. Comprobando el directorio guardado...".into());
                     ui.set_contacts_password("".into());
                     ui.set_contacts_text("Cargando contactos...".into());
-                    let url = url_for_callback.lock().ok().and_then(|stored| stored.clone());
-                    if let Some(url) = url { load_contacts(url, weak_for_callback.clone()); }
-                    else { ui.set_contacts_text("La configuración no contiene la dirección de la API de contactos.".into()); }
+                    let cached = cached_contacts().unwrap_or_default();
+                    if !cached.is_empty() {
+                        if let Ok(mut stored) = contacts_for_callback.lock() { *stored = cached.clone(); }
+                        update_contact_view(&weak_for_callback, &cached, String::new(), String::new(),
+                            "Directorio cargado desde el teléfono. No se necesita Internet.".to_string());
+                    } else {
+                        ui.set_contacts_message("Primera descarga: conectando con el directorio...".into());
+                        let url = url_for_callback.lock().ok().and_then(|stored| stored.clone());
+                        if let Some(url) = url { load_contacts(url, weak_for_callback.clone(), contacts_for_callback.clone()); }
+                        else { ui.set_contacts_text("La configuración no contiene la dirección de la API de contactos.".into()); }
+                    }
                 }
                 _ => {
                     ui.set_contacts_message("Contraseña incorrecta. Comprueba e inténtalo otra vez.".into());
