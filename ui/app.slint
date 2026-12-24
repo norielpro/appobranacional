@@ -37,7 +37,11 @@ export component MainWindow inherits Window {
     in-out property <bool> contacts-unlocked: false;
     in-out property <string> contacts-message: "Introduce la clave para acceder al directorio.";
     in-out property <string> contacts-text: "Los contactos se descargarán después de validar la contraseña.";
+    in-out property <string> contacts-search: "";
+    in-out property <string> contacts-district-filter: "";
+    in-out property <string> contacts-count: "";
     callback verify-contacts(string);
+    callback filter-contacts(string, string);
 
 
     VerticalLayout {
@@ -175,6 +179,19 @@ export component MainWindow inherits Window {
                                 Rectangle { width: 42px; height: 42px; border-radius: 21px; background: #e5f4eb; Text { text: "OK"; color: #25804b; font-size: 12px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; } }
                                 Text { text: "Acceso autorizado"; color: #153746; font-size: 19px; font-weight: 800; horizontal-alignment: center; }
                                 Text { text: root.contacts-message; color: #708087; font-size: 11px; horizontal-alignment: center; wrap: word-wrap; }
+                                LineEdit {
+                                    text <=> root.contacts-search;
+                                    placeholder-text: "Buscar nombre, apellido o credencial";
+                                    width: 100%;
+                                    edited(value) => { root.filter-contacts(value, root.contacts-district-filter); }
+                                }
+                                LineEdit {
+                                    text <=> root.contacts-district-filter;
+                                    placeholder-text: "Filtrar por distrito";
+                                    width: 100%;
+                                    edited(value) => { root.filter-contacts(root.contacts-search, value); }
+                                }
+                                Text { text: root.contacts-count; color: #708087; font-size: 11px; }
                                 ScrollView {
                                     width: 100%;
                                     height: 390px;
@@ -268,7 +285,7 @@ export component MainWindow inherits Window {
                 NavButton { caption: "Contactos"; glyph: "CO"; active: page == 1; clicked => { page = 1; } }
                 NavButton { caption: "Actividades"; glyph: "AC"; active: page == 2; clicked => { page = 2; } }
                 NavButton { caption: "Programa"; glyph: "PR"; active: page == 3; clicked => { page = 3; } }
-                NavButton { caption: "Historia"; glyph: "HI"; active: page == 4; clicked => { page = 4; } }
+                NavButton { caption: "Otros"; glyph: "OT"; active: page == 4; clicked => { page = 4; } }
             }
         }
     }
