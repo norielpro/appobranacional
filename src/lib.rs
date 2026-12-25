@@ -51,7 +51,7 @@ fn apply_config(window: &MainWindow, config: Value) {
     let program_text = if let Some(program) = program {
         let name = value_text(program.get("nombre_evento"));
         let sessions = program.get("sesiones").and_then(Value::as_array)
-            .map(|items| items.iter().take(4).filter_map(|item| {
+            .map(|items| items.iter().filter_map(|item| {
                 let time = item.get("hora_inicio").and_then(Value::as_str).unwrap_or("--:--");
                 let title = item.get("titulo").and_then(Value::as_str).unwrap_or("Actividad");
                 Some(format!("{time}  {title}"))
