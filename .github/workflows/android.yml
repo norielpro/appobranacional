@@ -57,8 +57,13 @@ jobs:
       - name: Build HTML and Tailwind CSS
         run: npm run build
 
-      - name: Generate Android project
-        run: npx cap add android
+      - name: Verify existing Android project
+        shell: bash
+        run: |
+          test -f android/gradlew
+          test -f android/app/build.gradle
+          test -f android/app/src/main/AndroidManifest.xml
+          echo "Se reutilizará el proyecto Android existente del repositorio."
 
       - name: Configure Android 8 minimum and official app icon
         shell: bash
