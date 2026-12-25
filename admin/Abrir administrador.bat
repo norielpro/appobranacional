@@ -21,6 +21,8 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+start "BAC Admin Server" /min cmd /c "node admin\server.mjs"
+timeout /t 2 /nobreak >nul
 start "" http://127.0.0.1:4179
-node admin/server.mjs
+echo Panel abierto. Para cerrarlo, finaliza la ventana minimizada del servidor.
 pause
