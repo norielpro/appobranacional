@@ -2306,7 +2306,8 @@
         "presbiterios": "Encrucijada",
         "img": ""
       }
-    ]
+    ],
+    "url_api": "https://raw.githubusercontent.com/norielpro/appobranacional/main/data/biblia_abierta_cuba_datos_demo.json"
   },
   "actividades": {
     "anio": 2027,
