@@ -2,11 +2,14 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor } from "@capacitor/core";
 import { CapacitorSQLite, SQLiteConnection } from "@capacitor-community/sqlite";
 import { Share } from "@capacitor/share";
-import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
+import { Contacts, PhoneType, EmailType, PostalAddressType } from "@capacitor-community/contacts";
+import { Preferences } from "@capacitor/preferences";
 import { jsPDF } from "jspdf";
 const CONFIG_URL = "https://raw.githubusercontent.com/norielpro/appobranacional/main/data/biblia_abierta_cuba_datos_demo.json";
 const CONFIG_CACHE = "bac_config_v2";
 const SAVED_NOTIFICATIONS_KEY = "bac_saved_notifications_v1";
+let savedNotificationsCache = [];
+try { const initial = JSON.parse(localStorage.getItem(SAVED_NOTIFICATIONS_KEY) || "[]"); if (Array.isArray(initial)) savedNotificationsCache = initial; } catch {}
 const PROMISE_LAUNCH_KEY = "bac_promise_launch_count_v1";
 let promiseLaunchCount = 0;
 const CONTACT_CACHE = "bac_contacts_v1";
@@ -209,43 +212,59 @@ function showContacts(offline) {
 }
 
 async function saveContactToPhone(person) {
-  const phone=field(person,"movil","telefono","celular","phone"), email=field(person,"correo","email");
+  const phone=field(person,"movil","telefono","celular","phone");
+  const email=field(person,"correo","email");
   const first=field(person,"nombre","name"), last=field(person,"apellidos","apellido","surname");
-  const clean = value => String(value || "").replace(/[\\r\\n]/g," ").replace(/[;,]/g," ");
-  const lines=["BEGIN:VCARD","VERSION:3.0","FN:"+clean(contactName(person)),"N:"+clean(last===NO_DATA?"":last)+";"+clean(first===NO_DATA?"":first)+";;;"];
-  if(phone!==NO_DATA) lines.push("TEL;TYPE=CELL:"+clean(phone));
-  if(email!==NO_DATA) lines.push("EMAIL;TYPE=INTERNET:"+clean(email));
-  const church=field(person,"iglesia"); if(church!==NO_DATA) lines.push("ORG:"+clean(church));
-  lines.push("NOTE:Credencial "+clean(field(person,"credencial"))+" | Distrito "+clean(field(person,"distrito")),"END:VCARD");
-  const vcard=lines.join("\r\n")+"\r\n";
-  const safeName=contactName(person).normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/gi,"_").replace(/^_|_$/g,"").toLowerCase()||"contacto";
-  const fileName=safeName+".vcf";
-
+  const clean = value => String(value || "").replace(/[\\r\\n]/g," ").trim();
+  const given=first===NO_DATA?"":clean(first), family=last===NO_DATA?"":clean(last);
+  const church=field(person,"iglesia"), credential=field(person,"credencial"), district=field(person,"distrito");
   try {
     if(Capacitor.isNativePlatform()) {
-      // En Android se escribe el .vcf en la caché privada y se abre el selector
-      // nativo para que el usuario pueda importarlo en Contactos.
-      const written=await Filesystem.writeFile({path:fileName,data:vcard,directory:Directory.Cache,encoding:Encoding.UTF8});
-      const fileUri=written.uri || (await Filesystem.getUri({path:fileName,directory:Directory.Cache})).uri;
-      await Share.share({title:"Guardar contacto",text:"Importar contacto en el teléfono",files:[fileUri],dialogTitle:"Guardar contacto"});
-      alert("Contacto Guardado como vCard");
+      let permission=await Contacts.checkPermissions();
+      if(permission.contacts!=="granted") permission=await Contacts.requestPermissions();
+      if(permission.contacts!=="granted") throw new Error("No se concedió permiso para guardar contactos.");
+      const contact={
+        name:{given,family},
+        organization:{company:church===NO_DATA?"Iglesias de la Biblia Abierta en Cuba":clean(church),jobTitle:credential===NO_DATA?"":clean(credential),department:district===NO_DATA?"":clean(district)},
+        note:["Credencial: "+(credential===NO_DATA?"":clean(credential)),"Distrito: "+(district===NO_DATA?"":clean(district))].filter(Boolean).join(" · ")
+      };
+      if(phone!==NO_DATA) contact.phones=[{type:PhoneType.Mobile,number:clean(phone),isPrimary:true}];
+      if(email!==NO_DATA) contact.emails=[{type:EmailType.Other,address:clean(email),isPrimary:true}];
+      const address=field(person,"direccion");
+      const city=field(person,"ciudad"), province=field(person,"provincia");
+      if(address!==NO_DATA || city!==NO_DATA || province!==NO_DATA) contact.postalAddresses=[{
+        type:PostalAddressType.Home,
+        street:address===NO_DATA?"":clean(address),
+        city:city===NO_DATA?"":clean(city),
+        region:province===NO_DATA?"":clean(province),
+        country:"Cuba"
+      }];
+      await Contacts.createContact({contact});
+      alert("Contacto Guardado en el teléfono.");
       return;
     }
 
-    const file=new File([vcard],fileName,{type:"text/vcard;charset=utf-8"});
+    const lines=["BEGIN:VCARD","VERSION:3.0","FN:"+clean(contactName(person)),"N:"+clean(family)+";"+clean(given)+";;;"];
+    if(phone!==NO_DATA) lines.push("TEL;TYPE=CELL:"+clean(phone));
+    if(email!==NO_DATA) lines.push("EMAIL;TYPE=INTERNET:"+clean(email));
+    if(church!==NO_DATA) lines.push("ORG:"+clean(church));
+    lines.push("NOTE:Credencial "+clean(credential)+" | Distrito "+clean(district),"END:VCARD");
+    const vcard=lines.join("\r\n")+"\r\n";
+    const safeName=contactName(person).normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/gi,"_").replace(/^_|_$/g,"").toLowerCase()||"contacto";
+    const file=new File([vcard],safeName+".vcf",{type:"text/vcard;charset=utf-8"});
     if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})) {
       await navigator.share({files:[file],title:"Guardar contacto"});
       alert("Contacto Guardado como vCard");
       return;
     }
     const url=URL.createObjectURL(file), link=document.createElement("a");
-    link.href=url; link.download=fileName; document.body.appendChild(link); link.click(); link.remove();
+    link.href=url; link.download=safeName+".vcf"; document.body.appendChild(link); link.click(); link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1500);
-    alert("Contacto Guardado como vCard. Abre el archivo descargado para importarlo en Contactos.");
+    alert("Contacto Guardado como vCard. Abre el archivo para importarlo en Contactos.");
   } catch(error) {
     if(error?.name==="AbortError") return;
-    console.error("Error al exportar contacto vCard:",error);
-    alert("No se pudo preparar el contacto vCard. Comprueba los permisos e inténtalo nuevamente.");
+    console.error("Error al guardar contacto:",error);
+    alert(error?.message || "No se pudo guardar el contacto. Comprueba los permisos e inténtalo nuevamente.");
   }
 }
 
@@ -366,13 +385,13 @@ async function scheduleEventReminder(event) {
 
     const saved=readSavedNotifications().filter(item=>item.id!==id);
     saved.push({id,title,body,eventTitle:event.titulo||"Biblia Abierta Cuba",reminderAt:reminder.toISOString(),reminderAtLabel:new Intl.DateTimeFormat("es",{dateStyle:"full",timeStyle:"short"}).format(reminder),savedAt:new Date().toISOString()});
-    try { localStorage.setItem(SAVED_NOTIFICATIONS_KEY,JSON.stringify(saved)); } catch(storageError) { console.warn("No se pudo guardar el historial de notificaciones:",storageError); }
-
-    // Confirmación inmediata en la bandeja de notificaciones del teléfono.
-    const successId=900000+Math.floor(Date.now()%90000);
-    await LocalNotifications.schedule({notifications:[{id:successId,title:"Éxito",body:"Notificación guardada: "+(event.titulo||"Actividad")+". Consulta sus detalles en Otros.",schedule:{at:new Date(Date.now()+1200)}}]});
-    alert("Éxito: notificación guardada. Puedes consultar sus detalles en Otros.");
-  } catch(error) { console.error(error); alert("No se pudo programar el recordatorio. Comprueba los permisos de notificación."); }
+    await persistSavedNotifications(saved);
+    if(currentPage===4) render(4);
+    alert("Recordatorio guardado. Puedes consultar sus detalles en Otros.");
+  } catch(error) {
+    console.error("No se pudo guardar el recordatorio:",error);
+    alert("No se pudo guardar el recordatorio. Comprueba los permisos y el almacenamiento del teléfono.");
+  }
 }
 
 function activitiesView() {
@@ -395,15 +414,48 @@ function programView() {
   return html;
 }
 function readSavedNotifications() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(SAVED_NOTIFICATIONS_KEY) || "[]");
-    return Array.isArray(saved) ? saved : [];
-  } catch { return []; }
+  return Array.isArray(savedNotificationsCache) ? savedNotificationsCache : [];
 }
+async function persistSavedNotifications(items) {
+  const normalized=Array.isArray(items)?items:[];
+  const serialized=JSON.stringify(normalized);
+  if(Capacitor.isNativePlatform()) {
+    await Preferences.set({key:SAVED_NOTIFICATIONS_KEY,value:serialized});
+  }
+  localStorage.setItem(SAVED_NOTIFICATIONS_KEY,serialized);
+  const verified=JSON.parse(localStorage.getItem(SAVED_NOTIFICATIONS_KEY)||"null");
+  if(!Array.isArray(verified) || verified.length!==normalized.length) throw new Error("No se pudo verificar el historial guardado.");
+  savedNotificationsCache=normalized;
+}
+async function restoreSavedNotifications() {
+  try {
+    if(Capacitor.isNativePlatform()) {
+      const result=await Preferences.get({key:SAVED_NOTIFICATIONS_KEY});
+      if(result.value) {
+        const parsed=JSON.parse(result.value);
+        if(Array.isArray(parsed)) {
+          savedNotificationsCache=parsed;
+          localStorage.setItem(SAVED_NOTIFICATIONS_KEY,JSON.stringify(parsed));
+        }
+      }
+    } else {
+      const parsed=JSON.parse(localStorage.getItem(SAVED_NOTIFICATIONS_KEY)||"[]");
+      savedNotificationsCache=Array.isArray(parsed)?parsed:[];
+    }
+  } catch(error) {
+    console.warn("No se pudo recuperar el historial de notificaciones:",error);
+    try {
+      const parsed=JSON.parse(localStorage.getItem(SAVED_NOTIFICATIONS_KEY)||"[]");
+      savedNotificationsCache=Array.isArray(parsed)?parsed:[];
+    } catch { savedNotificationsCache=[]; }
+  }
+  if(currentPage===4) render(4);
+}
+
 function othersView() {
   const saved = readSavedNotifications();
   const notificationCards = saved.length
-    ? saved.slice().reverse().map(item => '<article class="rounded-xl border border-slate-100 bg-slate-50 p-3"><div class="flex items-start justify-between gap-2"><h3 class="text-sm font-extrabold text-ink">Notificación guardada</h3><span class="rounded-full bg-[#e5f1ef] px-2 py-1 text-[10px] font-bold text-teal">Guardada</span></div><p class="mt-2 text-sm font-semibold text-slate-700">'+esc(item.title||"Recordatorio")+'</p><p class="mt-1 text-xs leading-relaxed text-slate-500">'+esc(item.body||"")+'</p><p class="mt-2 text-[11px] text-slate-400">Fecha del recordatorio: '+esc(item.reminderAtLabel||"Por confirmar")+'</p><p class="mt-1 text-[11px] text-slate-400">Actividad: '+esc(item.eventTitle||"Biblia Abierta Cuba")+'</p></article>').join("")
+    ? saved.slice().sort((a,b)=>String(b.savedAt||"").localeCompare(String(a.savedAt||""))).map(item => '<article class="rounded-xl border border-slate-100 bg-slate-50 p-3"><div class="flex items-start justify-between gap-2"><h3 class="text-sm font-extrabold text-ink">Notificación guardada</h3><span class="rounded-full bg-[#e5f1ef] px-2 py-1 text-[10px] font-bold text-teal">Guardada</span></div><p class="mt-2 text-sm font-semibold text-slate-700">'+esc(item.title||"Recordatorio")+'</p><p class="mt-1 text-xs leading-relaxed text-slate-500">'+esc(item.body||"")+'</p><p class="mt-2 text-[11px] text-slate-400">Fecha del recordatorio: '+esc(item.reminderAtLabel||"Por confirmar")+'</p><p class="mt-1 text-[11px] text-slate-400">Actividad: '+esc(item.eventTitle||"Biblia Abierta Cuba")+'</p></article>').join("")
     : emptyState("Todavía no has guardado notificaciones.");
   return '<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Nuestra identidad</p><h1 class="mt-1 text-3xl font-extrabold">Otros</h1><p class="mt-1 text-sm text-slate-500">Historia, canales oficiales y tus notificaciones guardadas.</p></div><div class="card space-y-3 p-5"><div><p class="text-[10px] font-extrabold tracking-[.18em] text-teal">RECORDATORIOS</p><h2 class="mt-1 text-lg font-extrabold">Notificaciones guardadas</h2><p class="mt-1 text-xs text-slate-500">Aquí puedes consultar los recordatorios que has programado.</p></div><div class="space-y-2">'+notificationCards+'</div></div><div class="card p-5"><p class="text-[10px] font-extrabold tracking-[.18em] text-teal">BIBLIA ABIERTA CUBA</p><h2 class="mt-2 text-lg font-extrabold">Nuestra historia</h2><p class="mt-2 text-sm leading-relaxed text-slate-500">Conoce la historia de la obra y su labor en Cuba.</p><a class="mt-4 inline-flex items-center rounded-xl bg-teal px-4 py-3 text-sm font-bold text-white" href="https://ibacuba.org/about" target="_blank" rel="noopener">Leer nuestra historia ↗</a></div><div class="card p-5"><h2 class="font-extrabold">Redes sociales oficiales</h2><p class="mt-1 text-sm text-slate-500">Síguenos y mantente conectado con la obra.</p><div class="mt-4 grid grid-cols-2 gap-3"><a class="contact-action text-center" href="https://www.facebook.com/ibacuba" target="_blank" rel="noopener">Facebook</a><a class="contact-action text-center" href="https://t.me/IBACuba" target="_blank" rel="noopener">Telegram</a><a class="contact-action text-center" href="https://www.youtube.com/@ibacuba" target="_blank" rel="noopener">YouTube</a><a class="contact-action text-center" href="mailto:dmoreno051973@gmail.com">E-mail</a></div><p class="mt-3 text-[11px] text-slate-400">Enlaces publicados en la página oficial de Contacto de ibacuba.org.</p></div>';
 }
@@ -449,3 +501,4 @@ advancePromiseForLaunch();
 readCachedConfig();
 render(0);
 void loadConfigOnce();
+void restoreSavedNotifications();
