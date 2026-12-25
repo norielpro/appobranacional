@@ -139,19 +139,18 @@ async function saveContactsOnDevice(list) {
     return;
   }
   const db = await getContactsDatabase();
-  const existing = await db.query("SELECT id FROM " + CONTACTS_TABLE + " WHERE id = 1");
-  if (existing.values?.length) return;
-  // Un solo registro evita que una interrupción deje el directorio guardado a medias.
-  await db.run("INSERT INTO " + CONTACTS_TABLE + " (id, payload) VALUES (1, ?)", [JSON.stringify(list)]);
+  // Reemplaza la copia anterior cuando se descarga un directorio actualizado.
+  // INSERT OR REPLACE también conserva un único registro y evita datos antiguos permanentes.
+  await db.run("INSERT OR REPLACE INTO " + CONTACTS_TABLE + " (id, payload) VALUES (1, ?)", [JSON.stringify(list)]);
 }
 
 async function loadContacts() {
   const target=$("#contacts-results");
   if (!target || !contactsUnlocked) return;
-  target.innerHTML=emptyState("Buscando el directorio guardado en este teléfono…");
+  target.innerHTML=emptyState("Comprobando si hay un directorio actualizado…");
+  let cached=[];
   try {
-    // Primero se consulta SQLite. Si ya existe una copia, no se vuelve a llamar a la API.
-    let cached = await readContactsFromDevice();
+    cached = await readContactsFromDevice();
     if (!cached.length && Capacitor.isNativePlatform()) {
       // Migra una copia antigua de localStorage a SQLite, si existía de una versión anterior.
       try {
@@ -165,24 +164,33 @@ async function loadContacts() {
         console.warn("No se pudo migrar la copia antigua de contactos:", migrationError);
       }
     }
+
+    const url=config && config.contactos && config.contactos.url_api;
+    if (url) {
+      try {
+        target.innerHTML=emptyState("Buscando actualizaciones del directorio…");
+        const response=await fetch(url,{cache:"no-store"});
+        if(!response.ok) throw new Error("Respuesta del servidor: "+response.status);
+        const list=findList(await response.json());
+        if(!list || !list.length) throw new Error("La API no contiene una lista de contactos reconocible.");
+        const downloaded=list.filter(person=>person && typeof person==="object");
+        await saveContactsOnDevice(downloaded);
+        contacts=await readContactsFromDevice();
+        if (!contacts.length) throw new Error("No se pudo verificar la copia local del directorio.");
+        showContacts(false);
+        return;
+      } catch(remoteError) {
+        console.warn("No se pudo actualizar el directorio remoto; se usará la copia local:",remoteError);
+        if (!cached.length) throw remoteError;
+      }
+    }
+
     if (cached.length) {
-      contacts = cached;
+      contacts=cached;
       showContacts(true);
       return;
     }
-
-    const url=config && config.contactos && config.contactos.url_api;
-    if(!url) throw new Error("No está configurada la dirección del directorio.");
-    target.innerHTML=emptyState("Primera descarga: guardando el directorio para uso sin conexión…");
-    const response=await fetch(url,{cache:"no-store"});
-    if(!response.ok) throw new Error("Respuesta del servidor: "+response.status);
-    const list=findList(await response.json());
-    if(!list || !list.length) throw new Error("La API no contiene una lista de contactos reconocible.");
-    const downloaded=list.filter(person=>person && typeof person==="object");
-    await saveContactsOnDevice(downloaded);
-    contacts=await readContactsFromDevice();
-    if (!contacts.length) throw new Error("No se pudo verificar la copia local del directorio.");
-    showContacts(false);
+    throw new Error("No hay una copia local y no está disponible la dirección del directorio.");
   } catch(error) {
     target.innerHTML=emptyState("No fue posible cargar o guardar el directorio. "+error.message+" Comprueba Internet y el almacenamiento del teléfono e inténtalo nuevamente.");
   }
