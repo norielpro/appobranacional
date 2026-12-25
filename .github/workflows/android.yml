@@ -108,10 +108,6 @@ jobs:
 
       - name: Configure package ID and release signing
         shell: bash
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -123,7 +119,8 @@ jobs:
           content, name_count = re.subn(r'versionName\s+"[^"]+"', 'versionName "1.1"', content, count=1)
           if not (app_count and code_count and name_count):
               raise SystemExit("No se pudieron actualizar applicationId/versionCode/versionName en build.gradle")
-          content = content.replace("buildTypes {", """signingConfigs {
+          if "signingConfigs {" not in content:
+              content = content.replace("buildTypes {", """signingConfigs {
                   release {
                       storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
                       storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
@@ -132,7 +129,13 @@ jobs:
                   }
               }
               buildTypes {""", 1)
-          content = re.sub(r'(release\s*\{)', r'\1\n            signingConfig signingConfigs.release', content, count=1)
+          build_types = content.index("buildTypes {")
+          release_match = re.search(r'release\s*\{', content[build_types:])
+          if not release_match:
+              raise SystemExit("No se encontró buildTypes.release")
+          release_start = build_types + release_match.end()
+          if "signingConfig signingConfigs.release" not in content[release_start:release_start+180]:
+              content = content[:release_start] + "\n            signingConfig signingConfigs.release" + content[release_start:]
           gradle.write_text(content, encoding="utf-8")
           PY
 
