@@ -2,6 +2,7 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 import { Capacitor } from "@capacitor/core";
 import { CapacitorSQLite, SQLiteConnection } from "@capacitor-community/sqlite";
 import { Share } from "@capacitor/share";
+import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { jsPDF } from "jspdf";
 const CONFIG_URL = "https://raw.githubusercontent.com/norielpro/appobranacional/main/data/biblia_abierta_cuba_datos_demo.json";
 const CONFIG_CACHE = "bac_config_v2";
@@ -210,14 +211,42 @@ function showContacts(offline) {
 async function saveContactToPhone(person) {
   const phone=field(person,"movil","telefono","celular","phone"), email=field(person,"correo","email");
   const first=field(person,"nombre","name"), last=field(person,"apellidos","apellido","surname");
-  const lines=["BEGIN:VCARD","VERSION:3.0","FN:"+contactName(person),"N:"+(last===NO_DATA?"":last)+";"+(first===NO_DATA?"":first)+";;;"];
-  if(phone!==NO_DATA) lines.push("TEL;TYPE=CELL:"+phone);
-  if(email!==NO_DATA) lines.push("EMAIL;TYPE=INTERNET:"+email);
-  const church=field(person,"iglesia"); if(church!==NO_DATA) lines.push("ORG:"+church);
-  lines.push("NOTE:Credencial "+field(person,"credencial")+" | Distrito "+field(person,"distrito"),"END:VCARD");
-  const file=new File([lines.join("\r\n")],"contacto-biblia-abierta.vcf",{type:"text/vcard"});
-  try { if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file],title:"Guardar contacto"}); return; } } catch(error) { if(error.name==="AbortError") return; }
-  const url=URL.createObjectURL(file), link=document.createElement("a"); link.href=url; link.download="contacto-biblia-abierta.vcf"; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1500);
+  const clean = value => String(value || "").replace(/[\\r\\n]/g," ").replace(/[;,]/g," ");
+  const lines=["BEGIN:VCARD","VERSION:3.0","FN:"+clean(contactName(person)),"N:"+clean(last===NO_DATA?"":last)+";"+clean(first===NO_DATA?"":first)+";;;"];
+  if(phone!==NO_DATA) lines.push("TEL;TYPE=CELL:"+clean(phone));
+  if(email!==NO_DATA) lines.push("EMAIL;TYPE=INTERNET:"+clean(email));
+  const church=field(person,"iglesia"); if(church!==NO_DATA) lines.push("ORG:"+clean(church));
+  lines.push("NOTE:Credencial "+clean(field(person,"credencial"))+" | Distrito "+clean(field(person,"distrito")),"END:VCARD");
+  const vcard=lines.join("\r\n")+"\r\n";
+  const safeName=contactName(person).normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/gi,"_").replace(/^_|_$/g,"").toLowerCase()||"contacto";
+  const fileName=safeName+".vcf";
+
+  try {
+    if(Capacitor.isNativePlatform()) {
+      // En Android se escribe el .vcf en la caché privada y se abre el selector
+      // nativo para que el usuario pueda importarlo en Contactos.
+      const written=await Filesystem.writeFile({path:fileName,data:vcard,directory:Directory.Cache,encoding:Encoding.UTF8});
+      const fileUri=written.uri || (await Filesystem.getUri({path:fileName,directory:Directory.Cache})).uri;
+      await Share.share({title:"Guardar contacto",text:"Importar contacto en el teléfono",files:[fileUri],dialogTitle:"Guardar contacto"});
+      alert("Contacto Guardado como vCard");
+      return;
+    }
+
+    const file=new File([vcard],fileName,{type:"text/vcard;charset=utf-8"});
+    if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})) {
+      await navigator.share({files:[file],title:"Guardar contacto"});
+      alert("Contacto Guardado como vCard");
+      return;
+    }
+    const url=URL.createObjectURL(file), link=document.createElement("a");
+    link.href=url; link.download=fileName; document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+    alert("Contacto Guardado como vCard. Abre el archivo descargado para importarlo en Contactos.");
+  } catch(error) {
+    if(error?.name==="AbortError") return;
+    console.error("Error al exportar contacto vCard:",error);
+    alert("No se pudo preparar el contacto vCard. Comprueba los permisos e inténtalo nuevamente.");
+  }
 }
 
 function openContactModal(index) {
