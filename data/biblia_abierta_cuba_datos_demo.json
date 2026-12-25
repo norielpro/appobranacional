@@ -460,19 +460,6 @@
     "descripcion": "Noticias oficiales de las Iglesias de la Biblia Abierta en Cuba.",
     "publicaciones": [
       {
-        "id": "noticia_1798212616911",
-        "titulo": "Un nuevo año de Celebración",
-        "resumen": "Probando",
-        "contenido": "",
-        "imagen_url": "",
-        "fecha_publicacion": "2026-12-25T15:29:00.000Z",
-        "autor": "",
-        "enlace_url": "",
-        "estado": "publicada",
-        "visible": true,
-        "destacada": false
-      },
-      {
         "id": "noticia_1798211978239",
         "titulo": "Un nuevo año de Celebración",
         "resumen": "2027 es un año de Celebración para las Iglesias de la Biblia Abierta en Cuba",
