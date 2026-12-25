@@ -215,7 +215,7 @@ async function saveContactToPhone(person) {
   const phone=field(person,"movil","telefono","celular","phone");
   const email=field(person,"correo","email");
   const first=field(person,"nombre","name"), last=field(person,"apellidos","apellido","surname");
-  const clean = value => String(value || "").replace(/[\\r\\n]/g," ").trim();
+  const clean = value => String(value || "").replace(/[\r\n]/g," ").trim();
   const given=first===NO_DATA?"":clean(first), family=last===NO_DATA?"":clean(last);
   const church=field(person,"iglesia"), credential=field(person,"credencial"), district=field(person,"distrito");
   try {
