@@ -421,11 +421,17 @@ async async function persistSavedNotifications(items) {
   const serialized=JSON.stringify(normalized);
   if(Capacitor.isNativePlatform()) {
     await Preferences.set({key:SAVED_NOTIFICATIONS_KEY,value:serialized});
+    const result=await Preferences.get({key:SAVED_NOTIFICATIONS_KEY});
+    const verified=JSON.parse(result.value||"null");
+    if(!Array.isArray(verified) || verified.length!==normalized.length) throw new Error("No se pudo verificar el historial guardado en Android.");
+    savedNotificationsCache=verified;
+    try { localStorage.setItem(SAVED_NOTIFICATIONS_KEY,serialized); } catch {}
+    return;
   }
   localStorage.setItem(SAVED_NOTIFICATIONS_KEY,serialized);
   const verified=JSON.parse(localStorage.getItem(SAVED_NOTIFICATIONS_KEY)||"null");
   if(!Array.isArray(verified) || verified.length!==normalized.length) throw new Error("No se pudo verificar el historial guardado.");
-  savedNotificationsCache=normalized;
+  savedNotificationsCache=verified;
 }
 async function restoreSavedNotifications() {
   try {
@@ -435,8 +441,11 @@ async function restoreSavedNotifications() {
         const parsed=JSON.parse(result.value);
         if(Array.isArray(parsed)) {
           savedNotificationsCache=parsed;
-          localStorage.setItem(SAVED_NOTIFICATIONS_KEY,JSON.stringify(parsed));
+          try { localStorage.setItem(SAVED_NOTIFICATIONS_KEY,JSON.stringify(parsed)); } catch {}
         }
+      } else {
+        const fallback=JSON.parse(localStorage.getItem(SAVED_NOTIFICATIONS_KEY)||"[]");
+        savedNotificationsCache=Array.isArray(fallback)?fallback:[];
       }
     } else {
       const parsed=JSON.parse(localStorage.getItem(SAVED_NOTIFICATIONS_KEY)||"[]");
