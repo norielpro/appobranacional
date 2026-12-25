@@ -5,6 +5,7 @@ import { Share } from "@capacitor/share";
 import { jsPDF } from "jspdf";
 const CONFIG_URL = "https://raw.githubusercontent.com/norielpro/appobranacional/main/data/biblia_abierta_cuba_datos_demo.json";
 const CONFIG_CACHE = "bac_config_v2";
+const SAVED_NOTIFICATIONS_KEY = "bac_saved_notifications_v1";
 const PROMISE_LAUNCH_KEY = "bac_promise_launch_count_v1";
 let promiseLaunchCount = 0;
 const CONTACT_CACHE = "bac_contacts_v1";
@@ -329,9 +330,19 @@ async function scheduleEventReminder(event) {
     const reminder=new Date(date); reminder.setDate(reminder.getDate()-1);
     if(reminder<=new Date()) { alert("La fecha de recordatorio ya pasó. No se programó una notificación."); return; }
     const id=200000+(Array.from(String(event.id||event.titulo||"evento")).reduce((a,ch)=>(a*31+ch.charCodeAt(0))%700000,7));
+    const title="Próxima actividad: "+(event.titulo||"Biblia Abierta Cuba");
+    const body="Mañana: "+dateLabel(event.fecha_inicio)+". "+(event.hora_inicio||"Hora por confirmar");
     try { await LocalNotifications.cancel({notifications:[{id}]}); } catch {}
-    await LocalNotifications.schedule({notifications:[{id,title:"Próxima actividad: "+(event.titulo||"Biblia Abierta Cuba"),body:"Mañana: "+dateLabel(event.fecha_inicio)+". "+(event.hora_inicio||"Hora por confirmar"),schedule:{at:reminder}}]});
-    alert("Recordatorio activado para el día anterior a la actividad.");
+    await LocalNotifications.schedule({notifications:[{id,title,body,schedule:{at:reminder}}]});
+
+    const saved=readSavedNotifications().filter(item=>item.id!==id);
+    saved.push({id,title,body,eventTitle:event.titulo||"Biblia Abierta Cuba",reminderAt:reminder.toISOString(),reminderAtLabel:new Intl.DateTimeFormat("es",{dateStyle:"full",timeStyle:"short"}).format(reminder),savedAt:new Date().toISOString()});
+    try { localStorage.setItem(SAVED_NOTIFICATIONS_KEY,JSON.stringify(saved)); } catch(storageError) { console.warn("No se pudo guardar el historial de notificaciones:",storageError); }
+
+    // Confirmación inmediata en la bandeja de notificaciones del teléfono.
+    const successId=900000+Math.floor(Date.now()%90000);
+    await LocalNotifications.schedule({notifications:[{id:successId,title:"Éxito",body:"Notificación guardada: "+(event.titulo||"Actividad")+". Consulta sus detalles en Otros.",schedule:{at:new Date(Date.now()+1200)}}]});
+    alert("Éxito: notificación guardada. Puedes consultar sus detalles en Otros.");
   } catch(error) { console.error(error); alert("No se pudo programar el recordatorio. Comprueba los permisos de notificación."); }
 }
 
@@ -354,8 +365,18 @@ function programView() {
   });
   return html;
 }
+function readSavedNotifications() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVED_NOTIFICATIONS_KEY) || "[]");
+    return Array.isArray(saved) ? saved : [];
+  } catch { return []; }
+}
 function othersView() {
-  return '<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Nuestra identidad</p><h1 class="mt-1 text-3xl font-extrabold">Otros</h1><p class="mt-1 text-sm text-slate-500">Historia y canales oficiales de comunicación.</p></div><div class="card p-5"><p class="text-[10px] font-extrabold tracking-[.18em] text-teal">BIBLIA ABIERTA CUBA</p><h2 class="mt-2 text-lg font-extrabold">Nuestra historia</h2><p class="mt-2 text-sm leading-relaxed text-slate-500">Conoce la historia de la obra y su labor en Cuba.</p><a class="mt-4 inline-flex items-center rounded-xl bg-teal px-4 py-3 text-sm font-bold text-white" href="https://ibacuba.org/about" target="_blank" rel="noopener">Leer nuestra historia ↗</a></div><div class="card p-5"><h2 class="font-extrabold">Redes sociales oficiales</h2><p class="mt-1 text-sm text-slate-500">Síguenos y mantente conectado con la obra.</p><div class="mt-4 grid grid-cols-2 gap-3"><a class="contact-action text-center" href="https://www.facebook.com/ibacuba" target="_blank" rel="noopener">Facebook</a><a class="contact-action text-center" href="https://t.me/IBACuba" target="_blank" rel="noopener">Telegram</a><a class="contact-action text-center" href="https://www.youtube.com/@ibacuba" target="_blank" rel="noopener">YouTube</a><a class="contact-action text-center" href="mailto:dmoreno051973@gmail.com">E-mail</a></div><p class="mt-3 text-[11px] text-slate-400">Enlaces publicados en la página oficial de Contacto de ibacuba.org.</p></div>';
+  const saved = readSavedNotifications();
+  const notificationCards = saved.length
+    ? saved.slice().reverse().map(item => '<article class="rounded-xl border border-slate-100 bg-slate-50 p-3"><div class="flex items-start justify-between gap-2"><h3 class="text-sm font-extrabold text-ink">Notificación guardada</h3><span class="rounded-full bg-[#e5f1ef] px-2 py-1 text-[10px] font-bold text-teal">Guardada</span></div><p class="mt-2 text-sm font-semibold text-slate-700">'+esc(item.title||"Recordatorio")+'</p><p class="mt-1 text-xs leading-relaxed text-slate-500">'+esc(item.body||"")+'</p><p class="mt-2 text-[11px] text-slate-400">Fecha del recordatorio: '+esc(item.reminderAtLabel||"Por confirmar")+'</p><p class="mt-1 text-[11px] text-slate-400">Actividad: '+esc(item.eventTitle||"Biblia Abierta Cuba")+'</p></article>').join("")
+    : emptyState("Todavía no has guardado notificaciones.");
+  return '<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Nuestra identidad</p><h1 class="mt-1 text-3xl font-extrabold">Otros</h1><p class="mt-1 text-sm text-slate-500">Historia, canales oficiales y tus notificaciones guardadas.</p></div><div class="card space-y-3 p-5"><div><p class="text-[10px] font-extrabold tracking-[.18em] text-teal">RECORDATORIOS</p><h2 class="mt-1 text-lg font-extrabold">Notificaciones guardadas</h2><p class="mt-1 text-xs text-slate-500">Aquí puedes consultar los recordatorios que has programado.</p></div><div class="space-y-2">'+notificationCards+'</div></div><div class="card p-5"><p class="text-[10px] font-extrabold tracking-[.18em] text-teal">BIBLIA ABIERTA CUBA</p><h2 class="mt-2 text-lg font-extrabold">Nuestra historia</h2><p class="mt-2 text-sm leading-relaxed text-slate-500">Conoce la historia de la obra y su labor en Cuba.</p><a class="mt-4 inline-flex items-center rounded-xl bg-teal px-4 py-3 text-sm font-bold text-white" href="https://ibacuba.org/about" target="_blank" rel="noopener">Leer nuestra historia ↗</a></div><div class="card p-5"><h2 class="font-extrabold">Redes sociales oficiales</h2><p class="mt-1 text-sm text-slate-500">Síguenos y mantente conectado con la obra.</p><div class="mt-4 grid grid-cols-2 gap-3"><a class="contact-action text-center" href="https://www.facebook.com/ibacuba" target="_blank" rel="noopener">Facebook</a><a class="contact-action text-center" href="https://t.me/IBACuba" target="_blank" rel="noopener">Telegram</a><a class="contact-action text-center" href="https://www.youtube.com/@ibacuba" target="_blank" rel="noopener">YouTube</a><a class="contact-action text-center" href="mailto:dmoreno051973@gmail.com">E-mail</a></div><p class="mt-3 text-[11px] text-slate-400">Enlaces publicados en la página oficial de Contacto de ibacuba.org.</p></div>';
 }
 let configFetchPromise = null;
 function readCachedConfig() {
