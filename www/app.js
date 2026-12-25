@@ -416,7 +416,7 @@ function programView() {
 function readSavedNotifications() {
   return Array.isArray(savedNotificationsCache) ? savedNotificationsCache : [];
 }
-async async function persistSavedNotifications(items) {
+async function persistSavedNotifications(items) {
   const normalized=Array.isArray(items)?items:[];
   const serialized=JSON.stringify(normalized);
   if(Capacitor.isNativePlatform()) {
