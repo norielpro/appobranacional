@@ -144,6 +144,7 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
+          echo "Preparing signed release APK"
           test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Falta el secreto ANDROID_KEYSTORE_BASE64"; exit 1; }
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/norielkey.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/norielkey.jks" >> "$GITHUB_ENV"
