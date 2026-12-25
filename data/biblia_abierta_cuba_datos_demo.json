@@ -458,6 +458,20 @@
   },
   "noticias": {
     "descripcion": "Noticias oficiales de las Iglesias de la Biblia Abierta en Cuba.",
-    "publicaciones": []
+    "publicaciones": [
+      {
+        "id": "noticia_1798210949512",
+        "titulo": "Un nuevo año de Celebración",
+        "resumen": "2027 es un año de Celebración para las Iglesias de la Biblia Abierta en Cuba",
+        "contenido": "Isaías 35.10\n2027 es un año de Celebración para las Iglesias de la Biblia Abierta en Cuba. MIremos juntos al salvador del mundo, Nuestro Señor Jesucristo",
+        "imagen_url": "https://www.mensajescristianos.es/wp-content/uploads/2014/10/imagenes-cristianas-12.png",
+        "fecha_publicacion": "2027-01-01T14:53:00.000Z",
+        "autor": "",
+        "enlace_url": "",
+        "estado": "publicada",
+        "visible": true,
+        "destacada": true
+      }
+    ]
   }
 }
