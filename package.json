@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tailwindcss -i ./src/input.css -o ./www/assets/app.css --minify && esbuild ./www/app.js --bundle --format=esm --outfile=./www/assets/app.bundle.js"
+    "build": "tailwindcss -i ./src/input.css -o ./www/assets/app.css --minify && esbuild ./www/app.js --bundle --format=esm --outfile=./www/assets/app.bundle.js",
+    "admin:build": "tailwindcss -c ./tailwind.config.js -i ./admin/input.css -o ./admin/admin.css --minify"
   },
   "dependencies": {
     "@capacitor/android": "6.2.1",
