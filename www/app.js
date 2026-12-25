@@ -15,6 +15,7 @@ let promiseLaunchCount = 0;
 const CONTACT_CACHE = "bac_contacts_v1";
 const FAVORITES_CACHE = "bac_contact_favorites_v1";
 let contactSearch = "", favoritesOnly = false;
+let contactDistrictFilter = "", contactCredentialFilter = "", contactSort = "asc";
 let contactFavorites = new Set();
 try { contactFavorites = new Set(JSON.parse(localStorage.getItem(FAVORITES_CACHE)||"[]")); } catch {}
 const NO_DATA = "No tiene esos datos";
@@ -74,7 +75,7 @@ function homeView() {
 }
 function contactsView() {
   const intro='<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Directorio nacional</p><h1 class="mt-1 text-3xl font-extrabold">Contactos</h1><p class="mt-1 text-sm text-slate-500">Directorio de la familia de Biblia Abierta en Cuba.</p></div>';
-  if(contactsUnlocked) return intro+'<div class="card space-y-3 p-3"><input id="contact-search" class="field" type="search" value="'+esc(contactSearch)+'" placeholder="Buscar por nombre, credencial, iglesia…" aria-label="Buscar contactos"><div class="flex gap-2"><button type="button" data-contact-filter="all" class="contact-action flex-1">Todos</button><button type="button" data-contact-filter="favorites" class="contact-action flex-1">★ Favoritos</button></div></div><div id="contacts-results" class="space-y-2">'+(contacts.length?contactListMarkup(false):emptyState("Cargando directorio…"))+'</div>';
+  if(contactsUnlocked) return intro+'<div class="card space-y-3 p-3"><input id="contact-search" class="field" type="search" value="'+esc(contactSearch)+'" placeholder="Buscar por nombre, credencial, iglesia…" aria-label="Buscar contactos"><div class="grid grid-cols-2 gap-2"><label class="block text-xs font-semibold text-slate-500">Distrito<select id="contact-district" class="field mt-1" aria-label="Filtrar por distrito"><option value="">Todos los distritos</option>'+contactFilterOptions("distrito",contactDistrictFilter)+'</select></label><label class="block text-xs font-semibold text-slate-500">Credencial<select id="contact-credential" class="field mt-1" aria-label="Filtrar por credencial"><option value="">Todas las credenciales</option>'+contactFilterOptions("credencial",contactCredentialFilter)+'</select></label></div><label class="block text-xs font-semibold text-slate-500">Orden alfabético<select id="contact-sort" class="field mt-1" aria-label="Ordenar contactos"><option value="asc" '+(contactSort==="asc"?"selected":"")+'>Nombre: A a Z</option><option value="desc" '+(contactSort==="desc"?"selected":"")+'>Nombre: Z a A</option></select></label><div class="flex gap-2"><button type="button" data-contact-filter="all" class="contact-action flex-1">Todos</button><button type="button" data-contact-filter="favorites" class="contact-action flex-1">★ Favoritos</button></div></div><div id="contacts-results" class="space-y-2">'+(contacts.length?contactListMarkup(false):emptyState("Cargando directorio…"))+'</div>';
   return intro+'<div id="contacts-panel" class="card p-5"><div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#fff3df] text-2xl text-[#a97527]">♙</div><h2 class="mt-3 text-center text-lg font-extrabold">Directorio protegido</h2><p class="mt-1 text-center text-sm text-slate-500">Introduce la clave de acceso para consultar los contactos.</p><form id="contacts-form" class="mt-4 space-y-3"><input id="contacts-key" class="field" type="password" autocomplete="off" placeholder="Contraseña de acceso" required><button class="btn-primary w-full" type="submit">Desbloquear directorio</button></form><p id="contacts-message" role="status" class="mt-3 text-center text-xs text-slate-500">La configuración se carga al iniciar.</p></div><div id="contacts-results" class="space-y-3"></div>';
 }
 function bindContacts() {
@@ -202,8 +203,20 @@ function contactName(person) {
 function contactSearchText(person) { return Object.values(person).filter(valid).map(v=>String(v)).join(" ").toLocaleLowerCase("es"); }
 function isFavorite(index) { return contactFavorites.has(String(index)); }
 function saveFavorites() { try { localStorage.setItem(FAVORITES_CACHE,JSON.stringify([...contactFavorites])); } catch {} }
+function contactFilterOptions(key,selected) {
+  const values=[...new Set(contacts.map(person=>field(person,key)).filter(value=>value!==NO_DATA))].sort((a,b)=>a.localeCompare(b,"es",{sensitivity:"base"}));
+  return values.map(value=>'<option value="'+esc(value)+'" '+(selected===value?"selected":"")+'>'+esc(value)+'</option>').join("");
+}
 function contactListMarkup(offline) {
-  const filtered=contacts.map((person,index)=>({person,index})).filter(({person,index})=>(!favoritesOnly||isFavorite(index))&&(!contactSearch||contactSearchText(person).includes(contactSearch.toLocaleLowerCase("es"))));
+  const filtered=contacts.map((person,index)=>({person,index})).filter(({person,index})=>
+    (!favoritesOnly||isFavorite(index)) &&
+    (!contactSearch||contactSearchText(person).includes(contactSearch.toLocaleLowerCase("es"))) &&
+    (!contactDistrictFilter||field(person,"distrito")===contactDistrictFilter) &&
+    (!contactCredentialFilter||field(person,"credencial")===contactCredentialFilter)
+  ).sort((a,b)=>{
+    const order=contactName(a.person).localeCompare(contactName(b.person),"es",{sensitivity:"base"});
+    return contactSort==="desc"?-order:order;
+  });
   let html='<p class="px-1 pb-1 text-xs font-semibold text-slate-500">'+filtered.length+' de '+contacts.length+' contactos · '+(offline?"copia guardada":"directorio actualizado")+'</p>';
   if(!filtered.length) return html+emptyState(favoritesOnly&&!contactSearch?"Todavía no tienes contactos favoritos.":"No se encontraron contactos.");
   filtered.forEach(({person,index})=>{
@@ -540,6 +553,11 @@ function loadConfigOnce() {
   return configFetchPromise;
 }
 document.addEventListener("input",event=>{ if(event.target.id==="contact-search"){ contactSearch=event.target.value; refreshContactList(); const input=$("#contact-search"); if(input){input.focus();input.setSelectionRange(contactSearch.length,contactSearch.length);} } });
+document.addEventListener("change",event=>{
+  if(event.target.id==="contact-district"){contactDistrictFilter=event.target.value;refreshContactList();}
+  if(event.target.id==="contact-credential"){contactCredentialFilter=event.target.value;refreshContactList();}
+  if(event.target.id==="contact-sort"){contactSort=event.target.value;refreshContactList();}
+});
 document.addEventListener("click",event=>{
   const favorite=event.target.closest("[data-favorite-index]"); if(favorite){toggleFavorite(Number(favorite.dataset.favoriteIndex));return;}
   const filter=event.target.closest("[data-contact-filter]"); if(filter){favoritesOnly=filter.dataset.contactFilter==="favorites";render(1);return;}
