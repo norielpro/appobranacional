@@ -115,8 +115,8 @@ jobs:
           gradle = Path("android/app/build.gradle")
           content = gradle.read_text(encoding="utf-8")
           content, app_count = re.subn(r'applicationId\s+"[^"]+"', 'applicationId "com.iba.crean2"', content, count=1)
-          content, code_count = re.subn(r'versionCode\s+\d+', 'versionCode 2', content, count=1)
-          content, name_count = re.subn(r'versionName\s+"[^"]+"', 'versionName "1.1"', content, count=1)
+          content, code_count = re.subn(r'versionCode\s+\d+', 'versionCode 3', content, count=1)
+          content, name_count = re.subn(r'versionName\s+"[^"]+"', 'versionName "1.2"', content, count=1)
           if not (app_count and code_count and name_count):
               raise SystemExit("No se pudieron actualizar applicationId/versionCode/versionName en build.gradle")
           if "signingConfigs {" not in content:
