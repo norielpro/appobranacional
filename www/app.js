@@ -1,4 +1,6 @@
 import { LocalNotifications } from "@capacitor/local-notifications";
+import { Capacitor } from "@capacitor/core";
+import { CapacitorSQLite, SQLiteConnection } from "@capacitor-community/sqlite";
 import { Share } from "@capacitor/share";
 import { jsPDF } from "jspdf";
 const CONFIG_URL = "https://raw.githubusercontent.com/norielpro/appobranacional/main/data/biblia_abierta_cuba_datos_demo.json";
@@ -87,19 +89,96 @@ function findList(value,depth=0) {
   for(const key of ["contactos","contacts","data","personas","directorio","results"]) { const result=findList(value[key],depth+1); if(result) return result; }
   return null;
 }
+// SQLite nativo: la base queda en el almacenamiento privado de la APK.
+const CONTACTS_DB_NAME = "biblia_abierta_contacts";
+const CONTACTS_TABLE = "contacts";
+let contactsDbPromise = null;
+
+async function getContactsDatabase() {
+  if (!Capacitor.isNativePlatform()) return null;
+  if (contactsDbPromise) return contactsDbPromise;
+  contactsDbPromise = (async () => {
+    const sqlite = new SQLiteConnection(CapacitorSQLite);
+    const consistency = await sqlite.checkConnectionsConsistency();
+    const connected = await sqlite.isConnection(CONTACTS_DB_NAME, false);
+    const db = consistency.result && connected.result
+      ? await sqlite.retrieveConnection(CONTACTS_DB_NAME, false)
+      : await sqlite.createConnection(CONTACTS_DB_NAME, false, "no-encryption", 1, false);
+    if (!(await db.isDBOpen()).result) await db.open();
+    await db.execute("CREATE TABLE IF NOT EXISTS " + CONTACTS_TABLE + " (id INTEGER PRIMARY KEY AUTOINCREMENT, payload TEXT NOT NULL)");
+    return db;
+  })().catch(error => {
+    contactsDbPromise = null;
+    throw error;
+  });
+  return contactsDbPromise;
+}
+
+async function readContactsFromDevice() {
+  if (!Capacitor.isNativePlatform()) {
+    const cached = JSON.parse(localStorage.getItem(CONTACT_CACHE) || "null");
+    return Array.isArray(cached) ? cached : [];
+  }
+  const db = await getContactsDatabase();
+  const result = await db.query("SELECT payload FROM " + CONTACTS_TABLE + " ORDER BY id");
+  return (result.values || []).map(row => {
+    try { return JSON.parse(row.payload); } catch { return null; }
+  }).filter(person => person && typeof person === "object");
+}
+
+async function saveContactsOnDevice(list) {
+  if (!Capacitor.isNativePlatform()) {
+    localStorage.setItem(CONTACT_CACHE, JSON.stringify(list));
+    return;
+  }
+  const db = await getContactsDatabase();
+  const existing = await db.query("SELECT COUNT(*) AS total FROM " + CONTACTS_TABLE);
+  if (Number(existing.values?.[0]?.total || 0) > 0) return;
+  for (const person of list) {
+    await db.run("INSERT INTO " + CONTACTS_TABLE + " (payload) VALUES (?)", [JSON.stringify(person)]);
+  }
+}
+
 async function loadContacts() {
-  const target=$("#contacts-results"), url=config && config.contactos && config.contactos.url_api;
-  if(!url) { target.innerHTML=emptyState("No está configurada la dirección del directorio."); return; }
-  target.innerHTML=emptyState("Descargando directorio…");
+  const target=$("#contacts-results");
+  if (!target || !contactsUnlocked) return;
+  target.innerHTML=emptyState("Buscando el directorio guardado en este teléfono…");
   try {
-    const response=await fetch(url,{cache:"no-store"}); if(!response.ok) throw new Error("Respuesta del servidor: "+response.status);
-    const list=findList(await response.json()); if(!list || !list.length) throw new Error("La API no contiene una lista de contactos reconocible.");
-    contacts=list.filter(p=>p && typeof p==="object");
-    try { localStorage.setItem(CONTACT_CACHE,JSON.stringify(contacts)); } catch {}
+    // Primero se consulta SQLite. Si ya existe una copia, no se vuelve a llamar a la API.
+    let cached = await readContactsFromDevice();
+    if (!cached.length && Capacitor.isNativePlatform()) {
+      // Migra una copia antigua de localStorage a SQLite, si existía de una versión anterior.
+      try {
+        const legacy = JSON.parse(localStorage.getItem(CONTACT_CACHE) || "null");
+        if (Array.isArray(legacy) && legacy.length) {
+          await saveContactsOnDevice(legacy);
+          cached = await readContactsFromDevice();
+          localStorage.removeItem(CONTACT_CACHE);
+        }
+      } catch (migrationError) {
+        console.warn("No se pudo migrar la copia antigua de contactos:", migrationError);
+      }
+    }
+    if (cached.length) {
+      contacts = cached;
+      showContacts(true);
+      return;
+    }
+
+    const url=config && config.contactos && config.contactos.url_api;
+    if(!url) throw new Error("No está configurada la dirección del directorio.");
+    target.innerHTML=emptyState("Primera descarga: guardando el directorio para uso sin conexión…");
+    const response=await fetch(url,{cache:"no-store"});
+    if(!response.ok) throw new Error("Respuesta del servidor: "+response.status);
+    const list=findList(await response.json());
+    if(!list || !list.length) throw new Error("La API no contiene una lista de contactos reconocible.");
+    const downloaded=list.filter(person=>person && typeof person==="object");
+    await saveContactsOnDevice(downloaded);
+    contacts=await readContactsFromDevice();
+    if (!contacts.length) throw new Error("No se pudo verificar la copia local del directorio.");
     showContacts(false);
   } catch(error) {
-    try { const cached=JSON.parse(localStorage.getItem(CONTACT_CACHE)||"null"); if(Array.isArray(cached)&&cached.length) { contacts=cached; showContacts(true); return; } } catch {}
-    target.innerHTML=emptyState("No fue posible cargar el directorio. "+error.message+" No se mostrarán contactos de demostración.");
+    target.innerHTML=emptyState("No fue posible cargar o guardar el directorio. "+error.message+" Comprueba Internet y el almacenamiento del teléfono e inténtalo nuevamente.");
   }
 }
 function contactName(person) {
