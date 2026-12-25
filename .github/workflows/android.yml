@@ -86,6 +86,23 @@ jobs:
           manifest.write_text(content, encoding="utf-8")
           PY
 
+      - name: Declare Android contacts read and write permissions
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text(encoding="utf-8")
+          permissions = [
+              '    <uses-permission android:name="android.permission.READ_CONTACTS" />',
+              '    <uses-permission android:name="android.permission.WRITE_CONTACTS" />',
+          ]
+          for permission in permissions:
+              if permission not in content:
+                  content = content.replace("<application", permission + "\\n    <application", 1)
+          manifest.write_text(content, encoding="utf-8")
+          PY
+
       - name: Sync Capacitor Android project
         run: npx cap sync android
 
