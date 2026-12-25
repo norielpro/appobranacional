@@ -57,7 +57,7 @@ function advancePromiseForLaunch() {
 function render(page=currentPage) {
   currentPage=page;
   document.querySelectorAll(".nav-item").forEach(b=>{ const active=Number(b.dataset.go)===page; b.classList.toggle("active",active); b.setAttribute("aria-current",active?"page":"false"); });
-  const views=[homeView,contactsView,activitiesView,programView,othersView];
+  const views=[homeView,contactsView,activitiesView,programView,othersView,newsView];
   $("#content").innerHTML='<section class="page space-y-4">'+views[page]()+'</section>';
   if(page===0) applyPromise();
   $("#content").scrollTo({top:0,behavior:"smooth"});
@@ -70,7 +70,7 @@ function homeView() {
   return '<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Iglesias de la Biblia Abierta</p><h1 class="mt-1 text-3xl font-extrabold tracking-tight">Bienvenido</h1><p class="mt-1 text-sm text-slate-500">Unidos en la Palabra y en la misión.</p></div>'+
   '<div class="hero relative overflow-hidden rounded-[26px] p-6 text-white shadow-soft"><div class="absolute -right-10 -top-12 h-44 w-44 rounded-full border-[22px] border-white/5"></div><div class="relative"><p class="text-[10px] font-extrabold tracking-[.22em] text-[#f3cf82]">PROMESA DE HOY</p><p id="promise-text" class="mt-5 text-[21px] font-semibold leading-relaxed">Porque de tal manera amó Dios al mundo.</p><p id="promise-reference" class="mt-5 text-xs font-extrabold tracking-widest text-[#f3cf82]">JUAN 3:16</p><p class="mt-2 text-xs text-white/65">Una palabra de esperanza para comenzar el día.</p></div></div>'+
   '<div class="grid grid-cols-2 gap-3"><button data-go="2" class="card p-4 text-left"><span class="text-2xl text-teal">▦</span><span class="mt-2 block text-sm font-bold">Actividades</span><span class="mt-1 block text-xs text-slate-500">Próximos encuentros</span></button><button data-go="4" class="card p-4 text-left"><span class="text-2xl text-teal">✧</span><span class="mt-2 block text-sm font-bold">Nuestra historia</span><span class="mt-1 block text-xs text-slate-500">Conoce nuestra obra</span></button></div>'+
-  '<div class="card p-4"><p class="text-[10px] font-extrabold tracking-[.18em] text-teal">EN COMUNIDAD</p><h2 class="mt-2 text-lg font-bold">Creciendo juntos</h2><p class="mt-1 text-sm leading-relaxed text-slate-500">Conoce las actividades, los encuentros y la labor de las Iglesias de la Biblia Abierta en Cuba.</p><p id="sync-status" class="mt-3 text-[11px] text-slate-400">'+esc(syncMessage)+'</p></div>';
+  '<div class="card p-4"><p class="text-[10px] font-extrabold tracking-[.18em] text-teal">EN COMUNIDAD</p><h2 class="mt-2 text-lg font-bold">Creciendo juntos</h2><p class="mt-1 text-sm leading-relaxed text-slate-500">Conoce las actividades, los encuentros y la labor de las Iglesias de la Biblia Abierta en Cuba.</p><p id="sync-status" class="mt-3 text-[11px] text-slate-400">'+esc(syncMessage)+'</p></div>'+newsHomeCard();
 }
 function contactsView() {
   const intro='<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Directorio nacional</p><h1 class="mt-1 text-3xl font-extrabold">Contactos</h1><p class="mt-1 text-sm text-slate-500">Directorio de la familia de Biblia Abierta en Cuba.</p></div>';
@@ -477,6 +477,28 @@ async function restoreSavedNotifications() {
     } catch { savedNotificationsCache=[]; }
   }
   if(currentPage===4) render(4);
+}
+
+function publishedNews() {
+  const source=config && config.noticias && Array.isArray(config.noticias.publicaciones) ? config.noticias.publicaciones : [];
+  return source.filter(item => item && item.visible !== false && String(item.estado || "publicada").toLowerCase() === "publicada")
+    .sort((a,b) => String(b.fecha_publicacion || "").localeCompare(String(a.fecha_publicacion || "")));
+}
+function newsCard(item, featured=false) {
+  const date=item.fecha_publicacion ? dateLabel(String(item.fecha_publicacion).slice(0,10)) : "Fecha por confirmar";
+  const image=valid(item.imagen_url) ? '<img src="'+esc(item.imagen_url)+'" alt="" loading="lazy" class="mb-3 max-h-48 w-full rounded-xl object-cover">' : "";
+  const link=valid(item.enlace_url) ? '<a class="mt-3 inline-flex text-xs font-bold text-teal underline" href="'+esc(item.enlace_url)+'" target="_blank" rel="noopener">Más información ↗</a>' : "";
+  return '<article class="card p-4">'+image+'<div class="flex items-center justify-between gap-2"><span class="text-[10px] font-extrabold uppercase tracking-wider text-teal">'+(featured && item.destacada===true?'Noticia destacada':'Noticias oficiales')+'</span><time class="text-[10px] text-slate-400">'+esc(date)+'</time></div><h2 class="mt-2 text-lg font-extrabold">'+esc(item.titulo||"Noticia")+'</h2>'+(valid(item.resumen)?'<p class="mt-2 text-sm font-semibold text-slate-600">'+esc(item.resumen)+'</p>':"")+(valid(item.contenido)?'<p class="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-500">'+esc(item.contenido)+'</p>':"")+(valid(item.autor)?'<p class="mt-3 text-[11px] text-slate-400">Publicado por '+esc(item.autor)+'</p>':"")+link+'</article>';
+}
+function newsView() {
+  const list=publishedNews();
+  let html='<div><p class="text-xs font-bold uppercase tracking-[.2em] text-teal">Comunicaciones oficiales</p><h1 class="mt-1 text-3xl font-extrabold">Noticias</h1><p class="mt-1 text-sm text-slate-500">Información y anuncios de las Iglesias de la Biblia Abierta en Cuba.</p></div>';
+  if(!list.length) return html+emptyState("Todavía no hay noticias publicadas.");
+  return html+list.map(item=>newsCard(item)).join("");
+}
+function newsHomeCard() {
+  const featured=publishedNews().find(item=>item.destacada===true) || publishedNews()[0];
+  return featured ? '<div><div class="mb-2 flex items-center justify-between"><h2 class="text-sm font-extrabold">Noticias</h2><button type="button" data-go="5" class="text-xs font-bold text-teal">Ver todas ↗</button></div>'+newsCard(featured,true)+'</div>' : "";
 }
 
 function othersView() {
