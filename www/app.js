@@ -120,10 +120,12 @@ async function readContactsFromDevice() {
     return Array.isArray(cached) ? cached : [];
   }
   const db = await getContactsDatabase();
-  const result = await db.query("SELECT payload FROM " + CONTACTS_TABLE + " ORDER BY id");
-  return (result.values || []).map(row => {
-    try { return JSON.parse(row.payload); } catch { return null; }
-  }).filter(person => person && typeof person === "object");
+  const result = await db.query("SELECT payload FROM " + CONTACTS_TABLE + " WHERE id = 1");
+  if (!result.values?.length) return [];
+  try {
+    const saved = JSON.parse(result.values[0].payload);
+    return Array.isArray(saved) ? saved.filter(person => person && typeof person === "object") : [];
+  } catch { return []; }
 }
 
 async function saveContactsOnDevice(list) {
@@ -132,11 +134,10 @@ async function saveContactsOnDevice(list) {
     return;
   }
   const db = await getContactsDatabase();
-  const existing = await db.query("SELECT COUNT(*) AS total FROM " + CONTACTS_TABLE);
-  if (Number(existing.values?.[0]?.total || 0) > 0) return;
-  for (const person of list) {
-    await db.run("INSERT INTO " + CONTACTS_TABLE + " (payload) VALUES (?)", [JSON.stringify(person)]);
-  }
+  const existing = await db.query("SELECT id FROM " + CONTACTS_TABLE + " WHERE id = 1");
+  if (existing.values?.length) return;
+  // Un solo registro evita que una interrupción deje el directorio guardado a medias.
+  await db.run("INSERT INTO " + CONTACTS_TABLE + " (id, payload) VALUES (1, ?)", [JSON.stringify(list)]);
 }
 
 async function loadContacts() {
