@@ -239,8 +239,26 @@ async function saveContactToPhone(person) {
         region:province===NO_DATA?"":clean(province),
         country:"Cuba"
       }];
-      await Contacts.createContact({contact});
-      alert("Contacto Guardado en el teléfono.");
+      // El plugin solicita los permisos de contactos en Android. El manifiesto
+      // generado por Actions declara READ_CONTACTS y WRITE_CONTACTS.
+      const created = await Contacts.createContact({contact});
+      if (!created || !created.contactId) {
+        throw new Error("Android no confirmó la creación del contacto en la agenda.");
+      }
+      // Comprueba también que el contacto recién creado puede leerse desde la agenda.
+      let verified = false;
+      try {
+        const check = await Contacts.getContact({
+          contactId: created.contactId,
+          projection: { name: true, organization: true, phones: true, emails: true, postalAddresses: true }
+        });
+        verified = Boolean(check && check.contact && check.contact.contactId === created.contactId);
+      } catch (readError) {
+        console.warn("El contacto se creó, pero no se pudo verificar su lectura:", readError);
+      }
+      alert(verified
+        ? "Contacto guardado y verificado en la agenda del teléfono."
+        : "Android creó el contacto, pero no se pudo verificar su lectura. Comprueba el permiso de contactos.");
       return;
     }
 
