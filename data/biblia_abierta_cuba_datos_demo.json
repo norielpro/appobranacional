@@ -455,5 +455,9 @@
     "actualizar_programas": true,
     "conservar_datos_si_no_hay_internet": true,
     "mostrar_fecha_ultima_actualizacion": true
+  },
+  "noticias": {
+    "descripcion": "Noticias oficiales de las Iglesias de la Biblia Abierta en Cuba.",
+    "publicaciones": []
   }
 }
